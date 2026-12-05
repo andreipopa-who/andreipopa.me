@@ -93,7 +93,7 @@ export const ro: Story = {
       period: '2023-2026',
       title: 'Snyk',
       short: 'Inginer senior la Snyk',
-      body: 'Inginer software senior la Snyk: întâi în divizia de open source, responsabil de pull request-urile automate, apoi în developer experience. Sisteme cloud-native pe AWS, GCP și Kubernetes, TypeScript și Go, motoare de workflow, on-call și managementul incidentelor.',
+      body: 'Inginer software senior la Snyk. Întâi în Snyk Open Source (SCA), unde am deținut pull request-urile automate de fix și upgrade și am condus suportul pentru pachete private și politicile de închidere automată; apoi în noua divizie Developer Experience, în spatele CLI-ului, al pluginurilor de IDE și al integrărilor SCM. TypeScript și Go pe AWS, GCP și Kubernetes, cu Temporal și Argo Workflows, ownership end-to-end în cicluri Shape Up, plus on-call și răspuns la incidente.',
       value: 'growth',
       rank: 'green',
     },

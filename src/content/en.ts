@@ -93,7 +93,7 @@ export const en: Story = {
       period: '2023-2026',
       title: 'Snyk',
       short: 'Senior engineer at Snyk',
-      body: 'Senior software engineer at Snyk: first in the open-source division, responsible for automatic pull requests, later in developer experience. Cloud-native systems on AWS, GCP and Kubernetes, TypeScript and Go, workflow engines, on-call and incident management.',
+      body: 'Senior software engineer at Snyk. First on Snyk Open Source (SCA), where I owned automated fix and upgrade pull requests and led private packages support and auto-close policies; then in the new Developer Experience division, behind the CLI, IDE plugins and SCM integrations. TypeScript and Go on AWS, GCP and Kubernetes, with Temporal and Argo Workflows, end-to-end ownership in Shape Up cycles, plus on-call and incident response.',
       value: 'growth',
       rank: 'green',
     },

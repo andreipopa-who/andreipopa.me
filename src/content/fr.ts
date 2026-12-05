@@ -93,7 +93,7 @@ export const fr: Story = {
       period: '2023-2026',
       title: 'Snyk',
       short: 'Ingénieur senior chez Snyk',
-      body: 'Ingénieur logiciel senior chez Snyk : d’abord dans la division open source, responsable des pull requests automatiques, puis dans l’expérience développeur. Des systèmes cloud native sur AWS, GCP et Kubernetes, TypeScript et Go, des moteurs de workflow, les astreintes et la gestion des incidents.',
+      body: 'Ingénieur logiciel senior chez Snyk. D’abord sur Snyk Open Source (SCA), où j’étais responsable des pull requests automatiques de correction et de mise à niveau, et où j’ai mené la prise en charge des paquets privés et les règles de fermeture automatique ; puis dans la nouvelle division Developer Experience, derrière la CLI, les extensions d’IDE et les intégrations SCM. TypeScript et Go sur AWS, GCP et Kubernetes, avec Temporal et Argo Workflows, une responsabilité de bout en bout en cycles Shape Up, plus les astreintes et la réponse aux incidents.',
       value: 'growth',
       rank: 'green',
     },
