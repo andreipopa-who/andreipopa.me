@@ -95,6 +95,7 @@ export const expertise: Expertise = {
     { id: 'vba', name: 'VBA and Excel', layer: 'craft', since: 2018 },
     { id: 'docker', name: 'Docker', layer: 'infra', since: 2019 },
     { id: 'localstack', name: 'LocalStack', layer: 'infra', since: 2020 },
+    { id: 'tech-guidance', name: 'Technical guidance', layer: 'craft', since: 2025 },
     { id: 'nginx', name: 'Nginx', layer: 'infra', since: 2019 },
     { id: 'dhall', name: 'Dhall', layer: 'infra', since: 2020 },
     { id: 'terraform', name: 'Terraform', layer: 'infra', since: 2022 },
@@ -235,11 +236,11 @@ export const expertise: Expertise = {
     },
     {
       id: 'opensource',
-      name: { en: 'Open source', ro: 'Open source', fr: 'Open source' },
+      name: { en: 'Open source and volunteering', ro: 'Open source și voluntariat', fr: 'Open source et bénévolat' },
       blurb: {
-        en: 'Volunteer contributions to open-source projects I used or believed in.',
-        ro: 'Contribuții voluntare la proiecte open source pe care le-am folosit sau în care am crezut.',
-        fr: 'Des contributions bénévoles à des projets open source que j’utilisais ou auxquels je croyais.',
+        en: 'Volunteer work: open-source projects I used or believed in, and technical guidance for a nonprofit in education.',
+        ro: 'Muncă voluntară: proiecte open source pe care le-am folosit sau în care am crezut și îndrumare tehnică pentru un nonprofit din educație.',
+        fr: 'Du bénévolat : des projets open source que j’utilisais ou auxquels je croyais, et un accompagnement technique pour une association dans l’éducation.',
       },
     },
   ],
@@ -785,6 +786,30 @@ export const expertise: Expertise = {
         ],
       },
       tech: ['javascript', 'nodejs', 'moleculer', 'react-admin', 'react', 'docker'],
+    },
+    {
+      id: 'agavi',
+      industry: 'opensource',
+      kind: 'volunteer',
+      name: {
+        en: 'Agavi, Science Voices',
+        ro: 'Agavi, Science Voices',
+        fr: 'Agavi, Science Voices',
+      },
+      named: true,
+      role: { en: 'Volunteer advisor and consultant', ro: 'Advisor și consultant voluntar', fr: 'Conseiller et consultant bénévole' },
+      built: {
+        en: [
+          'Technical guidance for the team building a phone-first learning platform for teachers in resource-poor areas',
+        ],
+        ro: [
+          'Îndrumare tehnică pentru echipa care construiește o platformă de învățare pe telefon pentru profesori din zone cu resurse puține',
+        ],
+        fr: [
+          'Un accompagnement technique pour l’équipe qui construit une plateforme d’apprentissage sur smartphone pour les enseignants des zones aux ressources limitées',
+        ],
+      },
+      tech: ['tech-guidance'],
     },
     {
       id: 'localstack',
