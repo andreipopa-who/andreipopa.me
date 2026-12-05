@@ -1,7 +1,7 @@
 /**
  * The expertise map: ten years of work as industries → projects → stack.
  * Built from git evidence and Andrei's own timeline. Public-safety rules:
- * - Only UAB, Fiansystem, Kopplr, Snyk and Andrei's own products are named.
+ * - Only UAB, Fiansystem, Kopplr, Snyk, public open-source projects and Andrei's own products are named.
  *   Every other client is an anonymous description by industry, never a name,
  *   codename, repo name or product name that identifies the client.
  * - No dates per project (projects are grouped by industry, not placed on a
@@ -31,7 +31,7 @@ export interface Industry {
   blurb: L10n;
 }
 
-export type ProjectKind = 'client' | 'employer' | 'own' | 'education';
+export type ProjectKind = 'client' | 'employer' | 'own' | 'education' | 'volunteer';
 
 export interface ExpertiseProject {
   id: string;
