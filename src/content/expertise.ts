@@ -818,6 +818,29 @@ export const expertise: Expertise = {
       tech: ['mentoring'],
     },
     {
+      id: 'nasa-space-apps',
+      industry: 'opensource',
+      kind: 'volunteer',
+      name: { en: 'NASA Space Apps Challenge Cluj', ro: 'NASA Space Apps Challenge Cluj', fr: 'NASA Space Apps Challenge Cluj' },
+      named: true,
+      role: { en: 'Hackathon mentor, 2025 and 2026', ro: 'Mentor la hackathon, 2025 și 2026', fr: 'Mentor du hackathon, 2025 et 2026' },
+      built: {
+        en: [
+          'Mentored teams over the 48-hour hackathon on challenges set by NASA, using NASA data',
+          'A second pair of eyes for each team on the part that does not work yet',
+        ],
+        ro: [
+          'Am fost mentor pentru echipe în cele 48 de ore ale hackathonului, pe provocări date de NASA, cu date NASA',
+          'O a doua pereche de ochi pentru fiecare echipă, pe partea care încă nu merge',
+        ],
+        fr: [
+          'Du mentorat pour les équipes pendant les 48 heures du hackathon, sur des défis proposés par la NASA, avec des données de la NASA',
+          'Un deuxième regard pour chaque équipe sur la partie qui ne fonctionne pas encore',
+        ],
+      },
+      tech: ['mentoring', 'tech-guidance'],
+    },
+    {
       id: 'agavi',
       industry: 'opensource',
       kind: 'volunteer',
