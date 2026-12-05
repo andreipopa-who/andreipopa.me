@@ -6,6 +6,7 @@
  * a lyric sheet, a discography, a hidden track and the back cover.
  * Every fact comes from Story; world labels come from ./record/copy.ts.
  */
+import ChapterBody from '../components/ChapterBody.astro';
 import type { Story, Chapter, Hobby } from '../content/types';
 import type { LensId } from '../lenses';
 import LangSwitch from '../components/LangSwitch.astro';
@@ -188,7 +189,7 @@ const navItems = [
                         <span>{c.nowPlaying}</span>
                       </p>
                     )}
-                    <p class="track__body">{t.body}</p>
+                    <p class="track__body"><ChapterBody chapter={t} /></p>
                   </li>
                 ))}
               </ol>

@@ -28,6 +28,8 @@ export interface Chapter {
   rank: Rank;
   /** True for the chapter that is still in progress (now). */
   current?: boolean;
+  /** Optional link inside `body`: `text` must be a literal substring of `body`. */
+  link?: { text: string; href: string };
 }
 
 export interface Circle {

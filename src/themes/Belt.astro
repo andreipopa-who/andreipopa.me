@@ -6,6 +6,7 @@
  * knotted at green, the rank Andrei wears now. Everything visible comes from
  * Story or from ./belt/copy.ts (world labels only).
  */
+import ChapterBody from '../components/ChapterBody.astro';
 import type { Story } from '../content/types';
 import type { LensId } from '../lenses';
 import LangSwitch from '../components/LangSwitch.astro';
@@ -145,7 +146,7 @@ const hobbies = story.hobbies.filter((h) => h.id !== 'judo');
                   </p>
                   <article class="gi chapter__panel">
                     <h3>{c.title}</h3>
-                    <p>{c.body}</p>
+                    <p><ChapterBody chapter={c} /></p>
                   </article>
                   {c.current && <Knot orientation="along" class="chapter__knot" />}
                 </li>
@@ -172,7 +173,7 @@ const hobbies = story.hobbies.filter((h) => h.id !== 'judo');
           {story.circles.map((c) => (
             <li class="cloth__part">
               <h3>{c.title}</h3>
-              <p>{c.body}</p>
+              <p><ChapterBody chapter={c} /></p>
             </li>
           ))}
         </ul>

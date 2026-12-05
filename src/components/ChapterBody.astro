@@ -1,0 +1,35 @@
+---
+/**
+ * A chapter's story text. When the chapter carries a link, the link text
+ * (a literal substring of the body) becomes an anchor; the rest stays text.
+ * Shared by every lens so a talk or a reference reads the same everywhere.
+ */
+import type { Chapter } from '../content/types';
+
+interface Props {
+  chapter: Chapter;
+}
+
+const { chapter } = Astro.props;
+const link = chapter.link;
+const at = link ? chapter.body.indexOf(link.text) : -1;
+const before = at >= 0 ? chapter.body.slice(0, at) : chapter.body;
+const after = at >= 0 && link ? chapter.body.slice(at + link.text.length) : '';
+---
+{at >= 0 && link ? (
+  <>{before}<a class="chapter-link" href={link.href} rel="noopener" target="_blank">{link.text}</a>{after}</>
+) : (
+  <>{chapter.body}</>
+)}
+
+<style>
+  .chapter-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+  .chapter-link:hover {
+    text-decoration-thickness: 2px;
+  }
+</style>

@@ -5,6 +5,7 @@
  * project still being worked. Below the fold the guidebook continues: route
  * descriptions, sectors, an approach box.
  */
+import ChapterBody from '../components/ChapterBody.astro';
 import type { Story } from '../content/types';
 import type { LensId } from '../lenses';
 import LangSwitch from '../components/LangSwitch.astro';
@@ -143,7 +144,7 @@ const sectorMark = (i: number) => String.fromCharCode(65 + i);
                 <span class="route-entry__period">{r.chapter.period}</span>
                 {r.isProject && <span class="now-tag">{c.stillWorked}</span>}
               </p>
-              <p class="route-entry__body">{r.chapter.body}</p>
+              <p class="route-entry__body"><ChapterBody chapter={r.chapter} /></p>
             </div>
           </li>
         ))}

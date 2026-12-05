@@ -94,6 +94,7 @@ export const en: Story = {
       title: 'Snyk',
       short: 'Senior engineer at Snyk',
       body: 'Senior software engineer at Snyk. First on Snyk Open Source (SCA), where I owned automated fix and upgrade pull requests and led private packages support and auto-close policies; then in the new Developer Experience division, behind the CLI, IDE plugins and SCM integrations. TypeScript and Go on AWS, GCP and Kubernetes, with Temporal and Argo Workflows, end-to-end ownership in Shape Up cycles, plus on-call and incident response. In 2024 I spoke at Sibiu Web Meetup about DevSecOps: how teams ship fast and stay secure.',
+      link: { text: 'spoke at Sibiu Web Meetup about DevSecOps', href: 'https://www.youtube.com/watch?v=2DhplL14shY' },
       value: 'growth',
       rank: 'green',
     },

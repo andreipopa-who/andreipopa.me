@@ -4,6 +4,7 @@
  * relief, runs graded blue/red/black, lifts as the moments Andrei chose a
  * harder line, the summit as the people around. Same Story as every lens.
  */
+import ChapterBody from '../components/ChapterBody.astro';
 import type { Story } from '../content/types';
 import type { LensId } from '../lenses';
 import LangSwitch from '../components/LangSwitch.astro';
@@ -116,7 +117,7 @@ const forest = Array.from({ length: 34 }, (_, i) => {
                       </span>
                     )}
                   </p>
-                  <p class="run__body">{ch.body}</p>
+                  <p class="run__body"><ChapterBody chapter={ch} /></p>
                 </div>
               </li>
             );

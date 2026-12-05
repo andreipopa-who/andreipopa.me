@@ -5,6 +5,7 @@
  * double-line windows with a black character-cell shadow, VT323 throughout.
  * Every fact comes from `story`; world labels come from ./program/copy.ts.
  */
+import ChapterBody from '../components/ChapterBody.astro';
 import type { Story } from '../content/types';
 import type { LensId } from '../lenses';
 import LangSwitch from '../components/LangSwitch.astro';
@@ -136,7 +137,7 @@ const timeWidth = Math.min(22, Math.max(...story.chapters.map((c) => c.period.le
                 {c.title}
                 {c.current && <span class="log__now">{t.now}</span>}
               </h3>
-              <p class="log__body">{c.body}</p>
+              <p class="log__body"><ChapterBody chapter={c} /></p>
             </div>
           </li>
         ))}
@@ -152,7 +153,7 @@ const timeWidth = Math.min(22, Math.max(...story.chapters.map((c) => c.period.le
         {story.circles.map((c) => (
           <li class="circle">
             <h3 class="circle__title">{c.title}</h3>
-            <p>{c.body}</p>
+            <p><ChapterBody chapter={c} /></p>
           </li>
         ))}
       </ul>

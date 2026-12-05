@@ -94,6 +94,7 @@ export const fr: Story = {
       title: 'Snyk',
       short: 'Ingénieur senior chez Snyk',
       body: 'Ingénieur logiciel senior chez Snyk. D’abord sur Snyk Open Source (SCA), où j’étais responsable des pull requests automatiques de correction et de mise à niveau, et où j’ai mené la prise en charge des paquets privés et les règles de fermeture automatique ; puis dans la nouvelle division Developer Experience, derrière la CLI, les extensions d’IDE et les intégrations SCM. TypeScript et Go sur AWS, GCP et Kubernetes, avec Temporal et Argo Workflows, une responsabilité de bout en bout en cycles Shape Up, plus les astreintes et la réponse aux incidents. En 2024, j’ai parlé de DevSecOps au Sibiu Web Meetup : comment les équipes livrent vite tout en restant sûres.',
+      link: { text: 'j’ai parlé de DevSecOps au Sibiu Web Meetup', href: 'https://www.youtube.com/watch?v=2DhplL14shY' },
       value: 'growth',
       rank: 'green',
     },
