@@ -1,0 +1,25 @@
+---
+/** Arrow for actions: `out` points up-right for an external site. */
+interface Props {
+  out?: boolean;
+  class?: string;
+}
+const { out = false, class: className } = Astro.props;
+---
+<svg class:list={['arrow', className]} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+  {out ? <path d="M6 14 14 6M7.5 6H14v6.5" /> : <path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" />}
+</svg>
+
+<style>
+  .arrow {
+    flex: none;
+    width: 1.05em;
+    height: 1.05em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+</style>

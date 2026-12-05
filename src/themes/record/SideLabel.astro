@@ -1,0 +1,30 @@
+---
+/** The centre label of a record, printed with the side letter. Decorative: the heading carries the text. */
+interface Props {
+  letter: string;
+  class?: string;
+}
+const { letter, class: className } = Astro.props;
+---
+<svg class:list={['side-label', className]} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <circle cx="32" cy="32" r="31.2" fill="#161210" />
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="0.7">
+    <circle cx="32" cy="32" r="28.6" />
+    <circle cx="32" cy="32" r="26.2" />
+    <circle cx="32" cy="32" r="23.8" />
+  </g>
+  <path d="M9.5 20A26 26 0 0 1 22 8.6" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round" />
+  <circle cx="32" cy="32" r="19.5" fill="url(#rec-label)" />
+  <circle cx="32" cy="32" r="16.2" fill="none" stroke="#1d140e" stroke-opacity="0.35" stroke-width="0.6" />
+  <text x="32" y="28.2" text-anchor="middle" style="font-family: var(--display, 'Bowlby One'), sans-serif" font-size="12" fill="#1d140e">{letter}</text>
+  <circle cx="32" cy="35.5" r="2.1" fill="#f3ecdd" />
+</svg>
+
+<style>
+  .side-label {
+    flex: none;
+    width: 3.25rem;
+    height: 3.25rem;
+    filter: drop-shadow(0 6px 8px rgb(40 18 6 / 0.28));
+  }
+</style>

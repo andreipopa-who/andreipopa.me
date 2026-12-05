@@ -1,0 +1,65 @@
+---
+/**
+ * Divider between guidebook sections: a short traverse of line-drawn holds,
+ * each with its bolt, between two hairlines. Purely decorative.
+ */
+import { HOLDS } from './holds';
+
+interface Props {
+  /** Picks which holds this divider shows, so consecutive dividers differ. */
+  set?: number;
+}
+const { set = 0 } = Astro.props;
+
+const pick = [0, 1, 2].map((k) => HOLDS[(set + k * 2) % HOLDS.length]);
+---
+<div class="holds" aria-hidden="true">
+  <span class="holds__rule"></span>
+  <svg class="holds__svg" viewBox="0 0 228 44" focusable="false">
+    {pick.map((h, i) => (
+      <g transform={`translate(${i * 82} ${i === 1 ? -2 : 2})`}>
+        <path class="holds__body" d={h.body} />
+        <path class="holds__detail" d={h.detail} />
+        <circle class="holds__bolt" cx={h.bolt[0]} cy={h.bolt[1]} r="3" />
+      </g>
+    ))}
+  </svg>
+  <span class="holds__rule"></span>
+</div>
+
+<style>
+  .holds {
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2vw, 24px);
+    width: 100%;
+  }
+  .holds__rule {
+    flex: 1;
+    height: 0;
+    border-top: 1.5px solid #1c1e1d;
+  }
+  .holds__svg {
+    width: 228px;
+    height: auto;
+    flex: none;
+    overflow: visible;
+  }
+  .holds__body {
+    fill: #e3e5df;
+    stroke: #1c1e1d;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .holds__detail {
+    fill: none;
+    stroke: #1c1e1d;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+  }
+  .holds__bolt {
+    fill: #eef0ec;
+    stroke: #1c1e1d;
+    stroke-width: 1.6;
+  }
+</style>

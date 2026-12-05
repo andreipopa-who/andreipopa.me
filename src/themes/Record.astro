@@ -1,0 +1,1882 @@
+---
+/**
+ * The record lens, "Two sides": a sunburst guitar body and an LP's liner notes.
+ * The pickguard carries the story as a tracklist in two sides (the engineer,
+ * the founder); below the fold the page stays a record: liner notes, credits,
+ * a lyric sheet, a discography, a hidden track and the back cover.
+ * Every fact comes from Story; world labels come from ./record/copy.ts.
+ */
+import type { Story, Chapter, Hobby } from '../content/types';
+import type { LensId } from '../lenses';
+import LangSwitch from '../components/LangSwitch.astro';
+import ExpertiseMap from '../components/ExpertiseMap.astro';
+import Defs from './record/Defs.astro';
+import Pickguard from './record/Pickguard.astro';
+import Binding from './record/Binding.astro';
+import SideLabel from './record/SideLabel.astro';
+import Disc from './record/Disc.astro';
+import Pick from './record/Pick.astro';
+import Arrow from './record/Arrow.astro';
+import JackPlate from './record/JackPlate.astro';
+import { copy } from './record/copy';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+}
+const { story, lens } = Astro.props;
+const c = copy[story.lang];
+
+/** Which side of the record each chapter is on. Unknown chapters fall on side A. */
+type SideKey = 'a' | 'b';
+const SIDE_OF: Record<string, SideKey> = {
+  kid: 'a',
+  freelance: 'a',
+  fiansystem: 'a',
+  platforms: 'a',
+  snyk: 'a',
+  squad4: 'b',
+  allin: 'b',
+};
+/** `lead` and `last` split the short title so the playing record stays on the title line. */
+type Track = Chapter & { code: string; anchor: string; lead: string; last: string };
+const splitLast = (text: string) => {
+  const i = text.lastIndexOf(' ');
+  return i < 0 ? { lead: '', last: text } : { lead: text.slice(0, i + 1), last: text.slice(i + 1) };
+};
+const sides = (['a', 'b'] as SideKey[]).map((key) => {
+  const letter = key.toUpperCase();
+  const tracks: Track[] = story.chapters
+    .filter((ch) => (SIDE_OF[ch.id] ?? 'a') === key)
+    .map((ch, i) => ({ ...ch, ...splitLast(ch.short), code: `${letter}${i + 1}`, anchor: `track-${key}${i + 1}` }));
+  return { key, letter, title: c.sides[key], tracks };
+});
+
+const judo = story.hobbies.find((h) => h.id === 'judo');
+const guitar = story.hobbies.find((h) => h.id === 'guitar');
+const bonus: Hobby[] = story.hobbies.filter((h) => h.id !== 'judo');
+
+/** Centre-label colours of the discography records, in order. */
+const LABELS = ['#f2a83b', '#b4561c', '#f1ece0', '#c9ccd1', '#d9802c', '#6e2f12'];
+
+const navItems = [
+  { href: '#story', label: story.nav.story },
+  { href: '#people', label: story.nav.people },
+  { href: '#values', label: story.nav.values },
+  { href: '#projects', label: story.nav.projects },
+  { href: '#map', label: story.nav.map },
+  { href: '#off', label: story.nav.off },
+  { href: '#contact', label: story.nav.contact },
+];
+---
+<div class="lens-record" data-lens-root={lens}>
+  <Defs />
+
+  <!-- The guitar: header and first viewport on the sunburst. -->
+  <div class="top wood edge-b">
+    <header class="mast">
+      <p class="mast__id">
+        <span class="mast__name">{story.name}</span>
+        <span class="mast__role">{story.role} · <span class="nowrap">{story.place}</span></span>
+      </p>
+      <nav class="mast__nav" aria-label={c.navLabel}>
+        <ul>
+          {navItems.map((n) => (
+            <li><a href={n.href}>{n.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <LangSwitch story={story} lens={lens} class="mast__lang" />
+    </header>
+
+    <section class="hero" aria-labelledby="rec-why">
+      <div class="hero__text">
+        <h1 id="rec-why" transition:name="why">{story.why}</h1>
+        <p class="hero__lede">{story.lede}</p>
+        <div class="hero__acts">
+          <a class="btn btn--ink" href={story.contact.bookHref} transition:name="book">
+            <span>{story.contact.book}</span>
+            <Arrow />
+          </a>
+          <a class="btn btn--line" href="#story">{c.startSideA}</a>
+        </div>
+      </div>
+
+      <Pickguard shape="hero" class="hero__guard">
+        <nav class="tl" aria-label={c.tracklist}>
+          {sides.map((side) => (
+            <div class="tl__side">
+              <p class="tl__side-title" id={`tl-side-${side.key}`}>
+                <span class="tl__side-letter">{c.side} {side.letter}</span>
+                <span class="tl__side-name">{side.title}</span>
+              </p>
+              <ol class="tl__list" aria-labelledby={`tl-side-${side.key}`}>
+                {side.tracks.map((t) => (
+                  <li class:list={['tl__row', t.current && 'is-now']}>
+                    <a href={`#${t.anchor}`}>
+                      <span class="tl__no">{t.code}</span>
+                      <span class="tl__title">
+                        {t.current ? (
+                          <>
+                            {t.lead}
+                            <span class="nowrap">
+                              {t.last}
+                              <Disc spin class="tl__disc" />
+                            </span>
+                            <span class="visually-hidden">{c.nowPlaying}</span>
+                          </>
+                        ) : (
+                          t.short
+                        )}
+                      </span>
+                      <span class="tl__time">{t.period}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+          <p class="tl__hidden">
+            <a href="#off">
+              <span class="tl__hidden-label">{c.hiddenTrack}</span>
+              <span>{story.greenBelt.title}</span>
+            </a>
+          </p>
+          {guitar && (
+            <p class="tl__credit">
+              <span class="tl__credit-label">{guitar.title}</span>
+              <span>{guitar.body}</span>
+            </p>
+          )}
+        </nav>
+      </Pickguard>
+    </section>
+    <Binding edge="bottom" />
+  </div>
+
+  <main id="main">
+    <!-- Liner notes: every chapter as a track. -->
+    <section id="story" class="paper pad-t pad-b" aria-labelledby="h-story">
+      <div class="wrap">
+        <div class="notes-head">
+          <h2 id="h-story" class="h2">{story.sections.story}</h2>
+        </div>
+        <div class="sides">
+          {sides.map((side) => (
+            <section class="side" aria-labelledby={`h-side-${side.key}`}>
+              <h3 class="side__title" id={`h-side-${side.key}`}>
+                <SideLabel letter={side.letter} />
+                <span class="side__words">
+                  <span class="side__letter">{c.side} {side.letter}</span>
+                  <span class="side__name">{side.title}</span>
+                </span>
+              </h3>
+              <ol class="tracks">
+                {side.tracks.map((t) => (
+                  <li id={t.anchor} class:list={['track', t.current && 'is-now']}>
+                    <div class="track__head">
+                      <h4 class="track__title">
+                        <span class="track__no">{t.code}</span>
+                        <span class="track__name">{t.title}</span>
+                      </h4>
+                      <span class="track__lead" aria-hidden="true"></span>
+                      <span class="track__time">{t.period}</span>
+                    </div>
+                    {t.current && (
+                      <p class="track__now">
+                        <Disc spin />
+                        <span>{c.nowPlaying}</span>
+                      </p>
+                    )}
+                    <p class="track__body">{t.body}</p>
+                  </li>
+                ))}
+              </ol>
+              {side.key === 'b' && <p class="side__coda">{story.pascalLine}</p>}
+            </section>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Credits: the three circles of people, around a record with three bands. -->
+    <section id="people" class="lacquer edge-t edge-b" aria-labelledby="h-people">
+      <Binding edge="top" />
+      <div class="wrap people">
+        <div class="vinyl" aria-hidden="true">
+          <div class="vinyl__label"></div>
+        </div>
+        <div class="people__text">
+          <h2 id="h-people" class="h2">{story.sections.people}</h2>
+          <p class="intro">{story.sections.peopleIntro}</p>
+          <ul class="credits">
+            {story.circles.map((circle) => (
+              <li class="credit">
+                <h3 class="credit__title">{circle.title}</h3>
+                <p class="credit__body">{circle.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <Binding edge="bottom" />
+    </section>
+
+    <!-- Lyric sheet: the four values. -->
+    <section id="values" class="paper pad-t pad-b" aria-labelledby="h-values">
+      <div class="wrap">
+        <div class="sheet">
+          <h2 id="h-values" class="h2">{story.sections.values}</h2>
+          <ul class="verses">
+            {story.values.map((v) => (
+              <li class="verse">
+                <h3 class="verse__name">{v.name}</h3>
+                <p class="verse__line">{v.meaning}</p>
+                {v.aside && <p class="verse__aside">{v.aside}</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Now: back on the guitar, a second pickguard holds the current focus. -->
+    <section id="now" class="wood wood--now edge-t edge-b" aria-labelledby="h-now">
+      <Binding edge="top" />
+      <div class="wrap now">
+        <h2 id="h-now" class="h2 now__h">{story.sections.now}</h2>
+        <Pickguard shape="panel" class="now__guard">
+          <h3 class="now__title">{story.now.title}</h3>
+          <p class="now__body">{story.now.body}</p>
+          <ul class="picks">
+            {story.now.points.map((p) => (
+              <li><Pick /><span>{p}</span></li>
+            ))}
+          </ul>
+        </Pickguard>
+      </div>
+      <Binding edge="bottom" />
+    </section>
+
+    <!-- Discography: projects, then the selected work as session credits. -->
+    <section id="projects" class="paper pad-t pad-b" aria-labelledby="h-projects">
+      <div class="wrap">
+        <h2 id="h-projects" class="h2">{story.sections.projects}</h2>
+        <ul class="disco">
+          {story.projects.map((p, i) => (
+            <li class="disco__item">
+              <Disc label={LABELS[i % LABELS.length]} class="disco__disc" />
+              <div class="disco__head">
+                <h3 class="disco__name">
+                  {p.href ? (
+                    <a href={p.href} rel="noopener">
+                      <span>{p.name}</span>
+                      <Arrow out />
+                    </a>
+                  ) : (
+                    p.name
+                  )}
+                </h3>
+                <p class="disco__status">{p.status}</p>
+              </div>
+              <p class="disco__body">{p.body}</p>
+            </li>
+          ))}
+        </ul>
+
+        <div class="work">
+          <h3 class="work__h">{story.sections.work}</h3>
+          <p class="work__intro">{story.sections.workIntro}</p>
+          <ul class="sessions">
+            {story.work.map((w) => (
+              <li class="session">
+                <span class="session__what">{w.what}</span>
+                <span class="session__lead" aria-hidden="true"></span>
+                <span class="session__role">{w.role}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- The expertise map, on the same liner paper: pickguard industries, vinyl projects. -->
+    <ExpertiseMap story={story} lens={lens} />
+
+    <!-- Off the clock: the bonus side and the hidden track, in the run-out groove. -->
+    <section id="off" class="groove edge-t pad-b" aria-labelledby="h-off">
+      <Binding edge="top" rim />
+      <div class="wrap off">
+        <h2 id="h-off" class="h2">{story.sections.off}</h2>
+        <div class="off__grid">
+          <div class="bonus">
+            <h3 class="bonus__h">{c.bonusTracks}</h3>
+            <ul class="bonus__list">
+              {bonus.map((h) => (
+                <li class="bonus__item">
+                  <Pick />
+                  <div>
+                    <h4 class="bonus__title">{h.title}</h4>
+                    <p class="bonus__body">{h.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p class="langs">
+              <span class="langs__label">{c.languages}</span>
+              <span>{story.languages}</span>
+            </p>
+          </div>
+          <div class="hidden-track">
+            <h3 class="hidden-track__title">{story.greenBelt.title}</h3>
+            <p class="hidden-track__tag">
+              {c.hiddenTrack}{judo && <> · {judo.title}</>}
+            </p>
+            <p class="hidden-track__body">{story.greenBelt.body}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- The back cover: the booking line. -->
+    <section id="contact" class="wood wood--back edge-t" aria-labelledby="h-contact">
+      <Binding edge="top" />
+      <div class="wrap back">
+        <JackPlate class="back__jack" />
+        <h2 id="h-contact" class="h2 back__h">{story.sections.contact}</h2>
+        <p class="back__intro">{story.sections.contactIntro}</p>
+        <div class="back__acts">
+          <a class="btn btn--ink btn--big" href={story.contact.bookHref}>
+            <span>{story.contact.book}</span>
+            <Arrow />
+          </a>
+          <a class="btn btn--line-ink" href={`mailto:${story.contact.email}`}>
+            <span>{story.contact.emailLabel}</span>
+            <span class="btn__sub">{story.contact.email}</span>
+          </a>
+        </div>
+        <ul class="back__links">
+          <li>
+            <a href={story.contact.github} rel="me noopener">
+              <span>{story.contact.githubLabel}</span>
+              <Arrow out />
+            </a>
+          </li>
+          {story.contact.linkedin && (
+            <li>
+              <a href={story.contact.linkedin} rel="me noopener">
+                <span>{story.contact.linkedinLabel}</span>
+                <Arrow out />
+              </a>
+            </li>
+          )}
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>{story.footer}</p>
+  </footer>
+</div>
+
+<style>
+  /* ---------- Page surface, browser chrome and the shared dock skin ---------- */
+  :global(html[data-lens='record']) {
+    color-scheme: dark;
+    background: #1d140e;
+    scrollbar-color: #b4561c #1d140e;
+    --dock-bg: #1d140e;
+    --dock-fg: #f6efe2;
+    --dock-muted: #d6c6aa;
+    --dock-accent: #f2a83b;
+    --dock-accent-fg: #1d140e;
+    --dock-border: #6e4a2c;
+    --dock-radius: 999px;
+    --dock-font: 'Karla', system-ui, sans-serif;
+    --dock-shadow: 0 14px 30px -10px rgb(20 8 2 / 0.6);
+  }
+  /* Expertise map skin: pickguard-cream industries on the sunburst, vinyl projects, and
+     the stack layers in classic guitar finishes (each 4.7:1 or more on the vinyl). */
+  :global(html[data-lens='record']) {
+    --map-bg: #24110a;
+    --map-ink: #fff3e0;
+    --map-muted: #d6c6aa;
+    --map-line: rgba(255, 243, 224, 0.3);
+    --map-accent: #f2a83b;
+    --map-accent-ink: #1d140e;
+    --map-hover: #fff3e0;
+    --map-focus: #1d140e;
+    --map-viewer-focus: #fff3e0;
+    --map-industry: #f1ece0;
+    --map-industry-ink: #1d140e;
+    --map-project: #1d140e;
+    --map-label-ink: #fff3e0;
+    --map-dim: 0.25;
+    --map-root-dim: 0.9;
+    --map-font: 'Karla', system-ui, sans-serif;
+    --map-font-display: 'Bowlby One', 'Rammetto One', system-ui, sans-serif;
+    --map-radius: 999px;
+    --map-panel-radius: 0;
+    --map-layer-frontend: #6f9fe0; /* Lake Placid blue */
+    --map-layer-backend: #e2533f; /* Fiesta red */
+    --map-layer-data: #7fc8a9; /* Surf green */
+    --map-layer-ai: #f2a83b; /* the sunburst amber */
+    --map-layer-infra: #c9ccd1; /* chrome */
+    --map-layer-craft: #f0b7a8; /* Shell pink */
+    --map-heading: #1d140e;
+    --map-intro: #5a4636;
+    --map-h2-size: clamp(2.25rem, 1.4rem + 3.4vw, 4.25rem);
+    --map-h2-weight: 400;
+    --map-h2-leading: 1;
+    --map-h2-tracking: 0.01em;
+    --map-panel-bg: transparent;
+    --map-panel-ink: #1d140e;
+    --map-panel-muted: #5a4636;
+    --map-panel-line: rgba(29, 20, 14, 0.22);
+    --map-panel-frame: 0 solid transparent;
+    --map-panel-pad: 1.1rem 0 0;
+    --map-frame: 0 solid transparent;
+    --map-shadow: 0 22px 40px -22px rgba(30, 10, 2, 0.75);
+    --map-max: 76rem;
+    --map-full-bg: #f3ecdd;
+  }
+  /* Bowlby One has no ă ș ț: the Romanian display role is Rammetto One, with open leading. */
+  :global(html[data-lens='record'][lang='ro']) {
+    --map-font-display: 'Rammetto One', system-ui, sans-serif;
+    --map-h2-size: clamp(2.05rem, 1.3rem + 3vw, 3.75rem);
+    --map-h2-leading: 1.16;
+  }
+  :global(html[data-lens='record'][lang='fr']) {
+    --map-h2-leading: 1.04;
+  }
+  :global(html[data-lens='record'] body) {
+    background: #1d140e;
+  }
+
+  .lens-record {
+    --burst-1: #f2a83b;
+    --burst-m: #d9802c;
+    --burst-2: #b4561c;
+    --burst-d: #6e2f12;
+    --burst-3: #3a1a0c;
+    --guard: #f1ece0;
+    --guard-edge: #d9d2c1;
+    --paper: #f3ecdd;
+    --ink: #1d140e;
+    --ink-2: #5a4636;
+    --rust: #8e3f12;
+    --cream: #fff3e0;
+    --chrome: #c9ccd1;
+    --display: 'Bowlby One', 'Rammetto One', system-ui, sans-serif;
+    --text: 'Karla', system-ui, sans-serif;
+    --curve: clamp(26px, 4.6vw, 70px);
+    --pad: clamp(4rem, 8vw, 7.5rem);
+    --gutter: clamp(1.25rem, 3.6vw, 3.25rem);
+    --focus: var(--ink);
+
+    overflow-x: clip;
+    color: var(--ink);
+    font-family: var(--text);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    font-variant-numeric: lining-nums;
+  }
+  .lens-record ::selection {
+    background: var(--ink);
+    color: var(--burst-1);
+  }
+  .lens-record :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  :global(:where(.lens-record) a) {
+    color: inherit;
+    text-underline-offset: 0.22em;
+    text-decoration-thickness: 2px;
+  }
+  :global(:where(.lens-record) h4) {
+    margin: 0;
+  }
+
+  /* Bowlby One (the comp's face) for English and French; it has no ă ș ț, so Romanian
+     uses Rammetto One for every display line and never mixes faces. Never faux-bolded. */
+  :global(html[lang='ro']) .lens-record {
+    --display: 'Rammetto One', system-ui, sans-serif;
+  }
+  .h2,
+  h1,
+  .mast__name,
+  .tl__side-letter,
+  .side__letter,
+  .track__no,
+  .verse__name,
+  .now__title,
+  .disco__name,
+  .work__h,
+  .hidden-track__title {
+    font-family: var(--display);
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: 0.01em;
+  }
+  /* Romanian carries stacked diacritics (Î, Ș, Ț) in the wider Rammetto: open the display
+     leading and step the big sizes down. French accents sit on lower case: a little air. */
+  :global(html[lang='ro']) :is(.h2, h1, .now__title, .disco__name, .work__h, .hidden-track__title, .verse__name) {
+    line-height: 1.16;
+  }
+  :global(html[lang='ro']) h1 {
+    font-size: clamp(2.1rem, 0.85rem + 3vw, 3.5rem);
+  }
+  :global(html[lang='ro']) .h2 {
+    font-size: clamp(2.05rem, 1.3rem + 3vw, 3.75rem);
+  }
+  :global(html[lang='ro']) .hidden-track__title {
+    font-size: clamp(1.85rem, 1.3rem + 2.1vw, 3rem);
+  }
+  :global(html[lang='fr']) :is(h1, .h2, .hidden-track__title) {
+    line-height: 1.04;
+  }
+
+  .wrap {
+    width: min(100% - 2 * var(--gutter), 76rem);
+    margin-inline: auto;
+  }
+
+  /* ---------- Materials ---------- */
+  /* Sunburst lacquer over wood grain. The burst centre moves per section so text sits
+     either on the dark edge (cream text) or in the amber core (ink text). */
+  .wood {
+    --focus: var(--cream);
+    background-color: var(--burst-3);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.06 0.003' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.08 0 0 0 0 0.02 0 0 0 0.5 -0.24'/%3E%3C/filter%3E%3Crect width='520' height='520' filter='url(%23w)'/%3E%3C/svg%3E"),
+      repeating-linear-gradient(100deg, transparent 0 9px, rgb(255 214 150 / 0.07) 9px 10px, transparent 10px 21px, rgb(70 28 8 / 0.07) 21px 22px),
+      radial-gradient(
+        var(--brx, 36%) var(--bry, 90%) at var(--bx, 66%) var(--by, 62%),
+        var(--burst-1) 0%,
+        #ee9f39 18%,
+        #df8a30 34%,
+        #c86a25 50%,
+        var(--burst-2) 60%,
+        #8a3d16 78%,
+        #4a210e 100%
+      );
+  }
+  /* The hero body: an amber core over a burnt-orange burst that darkens only at the rim.
+     The core is held right of the text column (cream copy keeps 4.5:1 on the burnt orange)
+     and spills out around the pickguard, as on the comp. */
+  .top {
+    --bx: max(50%, calc(var(--gutter) + 50rem));
+    --by: 70%;
+    --brx: 22rem;
+    --bry: 70%;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.06 0.003' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.08 0 0 0 0 0.02 0 0 0 0.5 -0.24'/%3E%3C/filter%3E%3Crect width='520' height='520' filter='url(%23w)'/%3E%3C/svg%3E"),
+      repeating-linear-gradient(100deg, transparent 0 9px, rgb(255 214 150 / 0.07) 9px 10px, transparent 10px 21px, rgb(70 28 8 / 0.07) 21px 22px),
+      radial-gradient(
+        var(--brx) var(--bry) at var(--bx) var(--by),
+        #f2a83b 0%,
+        #f0a23a 18%,
+        rgb(236 152 56 / 0.9) 36%,
+        rgb(220 128 46 / 0.6) 55%,
+        rgb(200 104 38 / 0.28) 72%,
+        rgb(180 86 28 / 0.08) 86%,
+        rgb(180 86 28 / 0) 100%
+      ),
+      radial-gradient(
+        var(--erx, 110%) var(--ery, 125%) at var(--ex, 25%) var(--ey, 62%),
+        #a24d19 0%,
+        #9c4a18 30%,
+        #803916 52%,
+        #55260f 75%,
+        var(--burst-3) 100%
+      );
+  }
+  .paper {
+    --focus: var(--ink);
+    background-color: var(--paper);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.24 0 0 0 0 0.12 0 0 0 0.7 -0.3'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23p)'/%3E%3C/svg%3E");
+  }
+  .lacquer {
+    --focus: var(--cream);
+    color: var(--guard);
+    background-color: #24110a;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.06 0.003' numOctaves='2' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.05 0 0 0 0 0.02 0 0 0 0 0.01 0 0 0 0.6 -0.26'/%3E%3C/filter%3E%3Crect width='520' height='520' filter='url(%23w)'/%3E%3C/svg%3E"),
+      radial-gradient(70% 120% at 22% 50%, #4a2210 0%, #2e150b 55%, #1a0c06 100%);
+  }
+  .lacquer ::selection,
+  .groove ::selection {
+    background: var(--burst-1);
+    color: var(--ink);
+  }
+  .groove {
+    --focus: var(--burst-1);
+    color: var(--guard);
+    background-color: #141010;
+    background-image:
+      linear-gradient(112deg, transparent 28%, rgb(255 255 255 / 0.045) 42%, transparent 56%),
+      repeating-radial-gradient(circle at 50% -220%, rgb(255 255 255 / 0.04) 0 1px, transparent 1px 4px);
+  }
+
+  /* Curved, bound edges: a section with a guitar edge overlaps its neighbour by
+     --curve, the neighbour pads for it. */
+  .top,
+  .lacquer,
+  .wood,
+  .groove {
+    position: relative;
+    z-index: 2;
+  }
+  .paper {
+    position: relative;
+    z-index: 1;
+  }
+  .edge-b {
+    margin-bottom: calc(-1 * var(--curve));
+    border-bottom-left-radius: 50% var(--curve);
+    border-bottom-right-radius: 50% var(--curve);
+    box-shadow: 0 22px 30px -18px rgb(30 10 2 / 0.55);
+  }
+  .edge-t {
+    margin-top: calc(-1 * var(--curve));
+    border-top-left-radius: 50% var(--curve);
+    border-top-right-radius: 50% var(--curve);
+  }
+  .pad-t {
+    padding-top: calc(var(--pad) + var(--curve));
+  }
+  .pad-b {
+    padding-bottom: calc(var(--pad) + var(--curve));
+  }
+  .edge-t:not(.pad-t) {
+    padding-top: calc(var(--pad) + var(--curve) * 0.5);
+  }
+  .edge-b:not(.pad-b) {
+    padding-bottom: calc(var(--pad) + var(--curve) * 0.5);
+  }
+  section[id] {
+    scroll-margin-top: 1rem;
+  }
+
+  /* ---------- Shared type ---------- */
+  .h2 {
+    font-size: clamp(2.25rem, 1.4rem + 3.4vw, 4.25rem);
+    line-height: 1;
+    text-wrap: balance;
+  }
+  .intro {
+    max-width: 38rem;
+    margin-top: 1.25rem;
+    font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 3.25rem;
+    padding: 0.85rem 1.6rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 1.0625rem;
+    line-height: 1.15;
+    text-decoration: none;
+    transition:
+      background-color 200ms ease-out,
+      color 200ms ease-out,
+      border-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  .btn--ink {
+    background: var(--ink);
+    color: var(--cream);
+    box-shadow: 0 12px 24px -10px rgb(30 10 2 / 0.6);
+  }
+  .btn--ink:hover {
+    background: #000;
+    box-shadow: 0 16px 28px -10px rgb(30 10 2 / 0.7);
+  }
+  .btn--ink:hover :global(.arrow) {
+    transform: translateX(3px);
+  }
+  .btn--line {
+    border: 2px solid var(--cream);
+    background: rgb(29 20 14 / 0.24);
+    color: var(--cream);
+  }
+  .btn--line:hover {
+    background: rgb(29 20 14 / 0.42);
+  }
+  .btn--line-ink {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    border: 2px solid var(--ink);
+    color: var(--ink);
+    padding-block: 0.6rem;
+  }
+  .btn--line-ink:hover {
+    background: rgb(29 20 14 / 0.1);
+  }
+  .btn__sub {
+    font-weight: 500;
+    font-size: 0.9375rem;
+  }
+  .btn--big {
+    min-height: 3.75rem;
+    padding-inline: 2rem;
+    font-size: 1.1875rem;
+  }
+
+  /* ---------- Header ---------- */
+  .top {
+    color: var(--cream);
+    padding-bottom: calc(var(--curve) + clamp(2.5rem, 5vw, 4rem));
+  }
+  .mast {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 2rem;
+    padding: 1.5rem var(--gutter) 0.5rem;
+  }
+  .mast__id {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.85rem;
+    margin-right: auto;
+  }
+  .mast__name {
+    font-size: 1.625rem;
+    line-height: 1.1;
+  }
+  .nowrap {
+    white-space: nowrap;
+  }
+  .mast__role {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: #fbe8cc;
+  }
+  .mast__nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mast__nav a {
+    display: inline-block;
+    padding-block: 0.35rem;
+    font-weight: 700;
+    font-size: 1rem;
+    text-decoration: none;
+  }
+  .mast__nav a:hover {
+    text-decoration: underline;
+  }
+  .lens-record :global(.lang-switch__list) {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .lens-record :global(.lang-switch__link) {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.5rem;
+    min-height: 2.25rem;
+    padding: 0 0.4rem;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    color: var(--cream);
+    transition: background-color 180ms ease-out;
+  }
+  .lens-record :global(.lang-switch__link:hover) {
+    background: rgb(255 243 224 / 0.16);
+  }
+  .lens-record :global(.lang-switch__link[aria-current='true']) {
+    border-color: var(--cream);
+  }
+
+  /* ---------- First viewport ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 40rem);
+    align-items: start;
+    gap: 2rem clamp(1.5rem, 3.4vw, 3.25rem);
+    padding: clamp(1.25rem, 2.4vw, 2rem) clamp(1rem, 2.4vw, 2.25rem) 0 var(--gutter);
+  }
+  .hero__text {
+    padding-top: clamp(0.25rem, 1.6vw, 1.5rem);
+  }
+  h1 {
+    max-width: 15ch;
+    font-size: clamp(2.25rem, 0.9rem + 3.2vw, 3.75rem);
+    line-height: 0.98;
+    color: #fff6e6;
+    text-wrap: balance;
+    text-shadow: 0 6px 24px rgb(40 15 4 / 0.45);
+  }
+  .hero__lede {
+    max-width: 33rem;
+    margin-top: clamp(1.1rem, 2vw, 1.6rem);
+    font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.25rem);
+    line-height: 1.55;
+    color: #fff1dc;
+    text-wrap: pretty;
+  }
+  .hero__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 0.875rem;
+    margin-top: clamp(1.25rem, 2.4vw, 1.75rem);
+  }
+
+  /* The pickguard tracklist. */
+  .hero :global(.hero__guard) {
+    --focus: var(--ink);
+    width: 100%;
+    max-width: 46rem;
+    justify-self: end;
+  }
+  .hero :global(.hero__guard .guard__body) {
+    padding: 14% 19.5% 16% 15.5%;
+  }
+  .tl {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .tl ::selection {
+    background: var(--ink);
+    color: var(--burst-1);
+  }
+  .tl__side + .tl__side {
+    margin-top: 1.25rem;
+  }
+  .tl__side-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.55rem;
+    margin-bottom: 0.3rem;
+  }
+  .tl__side-letter {
+    font-size: 1.3125rem;
+  }
+  .tl__side-name {
+    font-weight: 700;
+    font-size: 1.0625rem;
+    color: var(--ink-2);
+  }
+  .tl__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tl__row {
+    border-bottom: 1px solid var(--guard-edge);
+  }
+  .tl__row a {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-inline: -0.5rem;
+    padding: 0.5rem 0.5rem 0.45rem;
+    border-radius: 6px;
+    text-decoration: none;
+    transition: background-color 160ms ease-out;
+  }
+  .tl__row a:hover {
+    background: #e7dfcc;
+  }
+  .tl__row a:hover .tl__title {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+  }
+  .tl__no {
+    font-weight: 800;
+    font-size: 0.875rem;
+    color: var(--rust);
+    letter-spacing: 0.03em;
+  }
+  .tl__title {
+    font-weight: 500;
+  }
+  .tl__title :global(.tl__disc) {
+    display: inline-block;
+    margin-left: 0.3rem;
+    vertical-align: -0.25em;
+  }
+  .tl__time {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .tl__row.is-now .tl__title {
+    font-weight: 700;
+  }
+  .tl__row:hover :global(.disc--spin) {
+    animation: rec-spin 1.8s linear infinite;
+  }
+  .tl__hidden {
+    margin-top: 1.1rem;
+  }
+  .tl__hidden a {
+    display: inline;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .tl__hidden a:hover span:last-child {
+    text-decoration: underline;
+  }
+  .tl__hidden-label,
+  .tl__credit-label {
+    display: inline-block;
+    margin-right: 0.5rem;
+    padding: 0.05rem 0.55rem 0.1rem;
+    border: 1.5px solid currentColor;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: 0.12em;
+    color: var(--rust);
+  }
+  .tl__credit {
+    margin-top: 0.65rem;
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .tl__credit-label {
+    color: var(--ink-2);
+  }
+
+  @keyframes rec-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* ---------- Liner notes ---------- */
+  .notes-head {
+    padding-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
+    border-bottom: 3px double rgb(29 20 14 / 0.55);
+  }
+  .side__coda {
+    margin-top: clamp(2rem, 4vw, 3rem);
+    padding-top: 1.5rem;
+    border-top: 3px double rgb(29 20 14 / 0.4);
+    font-weight: 500;
+    font-size: clamp(1.25rem, 1.05rem + 0.7vw, 1.625rem);
+    line-height: 1.35;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  /* Side B is short: it plays alongside side A while there is room for it. */
+  @media (min-width: 960px) and (min-height: 820px) {
+    .side:last-child {
+      position: sticky;
+      top: 2rem;
+      align-self: start;
+    }
+  }
+  .sides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(2.5rem, 5vw, 5rem);
+    margin-top: clamp(2.5rem, 4.5vw, 3.75rem);
+  }
+  .side__title {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-bottom: 1.25rem;
+  }
+  .side__words {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+  .side__letter {
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  }
+  .side__name {
+    font-weight: 700;
+    font-size: 1.0625rem;
+    color: var(--ink-2);
+  }
+  .tracks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .track {
+    padding: 1.35rem 0 1.5rem;
+    border-top: 1px solid rgb(29 20 14 / 0.18);
+    scroll-margin-top: 1rem;
+  }
+  .track__head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  .track__title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+    min-width: 0;
+    font-size: inherit;
+  }
+  .track__no {
+    flex: none;
+    min-width: 2.4rem;
+    font-size: 1.25rem;
+    color: var(--rust);
+  }
+  .track__name {
+    font-weight: 800;
+    font-size: clamp(1.1875rem, 1.05rem + 0.4vw, 1.375rem);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .track__lead {
+    flex: 1 1 1.5rem;
+    min-width: 1.5rem;
+    border-bottom: 2px dotted rgb(29 20 14 / 0.35);
+    translate: 0 -0.3em;
+  }
+  .track__time {
+    flex: none;
+    max-width: 45%;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--rust);
+    text-align: right;
+  }
+  .track__body {
+    max-width: 62ch;
+    margin-top: 0.6rem;
+    padding-left: 3rem;
+    color: #2e2118;
+    text-wrap: pretty;
+  }
+  .track.is-now {
+    margin-top: 0.75rem;
+    padding: 1.25rem 1.25rem 1.4rem;
+    border: 1.5px solid rgb(180 86 28 / 0.55);
+    border-radius: 14px;
+    background: rgb(242 168 59 / 0.17);
+  }
+  .track__now {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.7rem 0 0 3rem;
+    padding: 0.25rem 0.75rem 0.25rem 0.35rem;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--burst-1);
+    font-weight: 800;
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .track.is-now:hover :global(.disc--spin) {
+    animation: rec-spin 1.8s linear infinite;
+  }
+
+  /* ---------- Credits (people) ---------- */
+  .people {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: clamp(2.5rem, 6vw, 6rem);
+  }
+  .people .h2 {
+    color: var(--cream);
+  }
+  .people .intro {
+    color: #eadfcb;
+  }
+  .vinyl {
+    position: relative;
+    width: min(100%, 30rem);
+    aspect-ratio: 1;
+    justify-self: center;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle closest-side,
+        transparent 0 31%,
+        #0d0a09 31% 36%,
+        transparent 36% 56%,
+        #0b0807 56% 58.5%,
+        transparent 58.5% 76%,
+        #0b0807 76% 78.5%,
+        transparent 78.5% 96%,
+        #110d0b 96% 99%,
+        transparent 99.5%
+      ),
+      conic-gradient(
+        from 20deg,
+        rgb(255 255 255 / 0) 0deg,
+        rgb(255 255 255 / 0.1) 24deg,
+        rgb(255 255 255 / 0) 56deg,
+        rgb(255 255 255 / 0) 180deg,
+        rgb(255 255 255 / 0.08) 204deg,
+        rgb(255 255 255 / 0) 236deg
+      ),
+      repeating-radial-gradient(circle closest-side, rgb(255 255 255 / 0.055) 0 1px, transparent 1px 3px),
+      #171211;
+    box-shadow:
+      0 34px 50px -24px rgb(0 0 0 / 0.7),
+      0 4px 10px rgb(0 0 0 / 0.35);
+  }
+  .vinyl__label {
+    position: absolute;
+    inset: 34.5%;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle closest-side, transparent 0 78%, rgb(29 20 14 / 0.35) 78% 80%, transparent 80%),
+      radial-gradient(circle at 50% 58%, var(--burst-1) 0%, var(--burst-m) 45%, var(--burst-2) 78%, var(--burst-d) 100%);
+  }
+  .vinyl__label::after {
+    content: '';
+    position: absolute;
+    inset: 45.5%;
+    border-radius: 50%;
+    background: #24110a;
+  }
+  .credits {
+    margin-top: clamp(2rem, 4vw, 3rem);
+    padding: 0;
+    list-style: none;
+  }
+  .credit {
+    display: grid;
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    gap: 0.4rem 2rem;
+    padding: 1.25rem 0;
+    border-top: 1px solid rgb(242 168 59 / 0.35);
+  }
+  .credit:last-child {
+    border-bottom: 1px solid rgb(242 168 59 / 0.35);
+  }
+  .credit__title {
+    font-weight: 800;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--burst-1);
+    padding-top: 0.15rem;
+  }
+  .credit__body {
+    color: #efe6d6;
+    text-wrap: pretty;
+  }
+
+  /* ---------- Lyric sheet (values) ---------- */
+  .sheet {
+    position: relative;
+    padding: clamp(2rem, 5vw, 4.5rem) clamp(1.5rem, 5vw, 4.5rem) clamp(2.25rem, 5vw, 4.5rem);
+    background: #fbf7ee;
+    rotate: -0.6deg;
+    box-shadow:
+      0 24px 40px -24px rgb(70 35 12 / 0.45),
+      0 2px 6px rgb(70 35 12 / 0.12);
+  }
+  .verses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2rem, 4vw, 3.5rem) clamp(2rem, 5vw, 5rem);
+    margin-top: clamp(2rem, 4vw, 3rem);
+    padding: 0;
+    list-style: none;
+  }
+  .verse__name {
+    font-size: 1.25rem;
+    color: var(--burst-2);
+  }
+  .verse__line {
+    margin-top: 0.6rem;
+    font-weight: 500;
+    font-size: clamp(1.3125rem, 1.1rem + 0.7vw, 1.625rem);
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  .verse__aside {
+    margin-top: 0.85rem;
+    padding-left: 1.5rem;
+    font-style: italic;
+    font-size: 1.125rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+
+  /* ---------- Now ---------- */
+  .wood--now {
+    --bx: 22%;
+    --by: 48%;
+    --brx: 62%;
+    --bry: 120%;
+  }
+  .now {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 2.5rem clamp(2rem, 5vw, 5rem);
+  }
+  .now__h {
+    color: var(--ink);
+  }
+  .now :global(.now__guard) {
+    --focus: var(--ink);
+  }
+  .now :global(.now__guard .guard__body) {
+    padding: clamp(3.25rem, 6vw, 4.5rem) clamp(2.5rem, 6vw, 4.5rem) clamp(3rem, 5.5vw, 4.25rem);
+  }
+  .now__title {
+    font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.5rem);
+    line-height: 1.05;
+  }
+  .now__body {
+    max-width: 34rem;
+    margin-top: 0.9rem;
+    font-size: 1.125rem;
+    text-wrap: pretty;
+  }
+  .picks {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.4rem;
+    padding: 0;
+    list-style: none;
+  }
+  .picks li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    font-weight: 500;
+  }
+  .picks :global(.pick) {
+    margin-top: 0.22em;
+  }
+
+  /* ---------- Discography ---------- */
+  .disco {
+    margin-top: clamp(2rem, 4vw, 3rem);
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid rgb(29 20 14 / 0.18);
+  }
+  .disco__item {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 20rem) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem 1.75rem;
+    padding: 1.5rem 0;
+    border-top: 1px solid rgb(29 20 14 / 0.18);
+  }
+  .disco__item :global(.disco__disc) {
+    width: 3rem;
+    height: 3rem;
+    filter: drop-shadow(0 6px 8px rgb(40 18 6 / 0.25));
+  }
+  .disco__head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+  }
+  .disco__name {
+    font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+    line-height: 1.1;
+  }
+  .disco__name a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-decoration-color: rgb(180 86 28 / 0.6);
+    text-underline-offset: 0.18em;
+  }
+  .disco__name a:hover {
+    text-decoration-color: var(--burst-2);
+  }
+  .disco__name a:hover :global(.arrow) {
+    transform: translate(2px, -2px);
+  }
+  .disco__status {
+    padding: 0.1rem 0.6rem 0.15rem;
+    border: 1.5px solid var(--rust);
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rust);
+    white-space: nowrap;
+  }
+  .disco__body {
+    max-width: 58ch;
+    padding-top: 0.2rem;
+    font-size: 1.125rem;
+    text-wrap: pretty;
+  }
+  .work {
+    margin-top: clamp(3.5rem, 7vw, 5.5rem);
+  }
+  .work__h {
+    font-size: clamp(1.625rem, 1.3rem + 1vw, 2.25rem);
+    line-height: 1.05;
+  }
+  .work__intro {
+    margin-top: 0.6rem;
+    color: var(--ink-2);
+  }
+  .sessions {
+    margin-top: 1.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  .session {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.85rem 0;
+    border-top: 1px solid rgb(29 20 14 / 0.14);
+    font-size: 1.125rem;
+  }
+  .session__what {
+    font-weight: 500;
+    text-wrap: pretty;
+  }
+  .session__lead {
+    flex: 1 1 2rem;
+    min-width: 1.5rem;
+    border-bottom: 2px dotted rgb(29 20 14 / 0.35);
+    translate: 0 -0.3em;
+  }
+  .session__role {
+    flex: none;
+    font-weight: 800;
+    font-size: 0.9375rem;
+    color: var(--rust);
+    text-align: right;
+  }
+
+  /* ---------- Off the clock: hidden track and bonus side ---------- */
+  .off .h2 {
+    color: var(--cream);
+  }
+  .off__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+  /* The hidden track comes after the silence: a full-width band at the end of the side,
+     the title on the left, its tag and line on the right. */
+  .hidden-track {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-rows: 1fr auto;
+    align-items: end;
+    column-gap: clamp(2.5rem, 6vw, 6rem);
+    margin-top: clamp(3rem, 6vw, 5rem);
+    padding-top: clamp(2.5rem, 5vw, 4rem);
+    border-top: 1px solid rgb(241 236 224 / 0.16);
+  }
+  .hidden-track__title {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: end;
+    font-size: clamp(2rem, 1.4rem + 2.4vw, 3.5rem);
+    line-height: 1.02;
+    color: var(--burst-1);
+    text-wrap: balance;
+  }
+  .hidden-track__tag {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+    align-self: end;
+  }
+  .hidden-track__body {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+  }
+  .hidden-track__tag {
+    display: inline-block;
+    margin-top: 1.1rem;
+    padding: 0.15rem 0.75rem 0.2rem;
+    border: 1.5px solid rgb(241 236 224 / 0.6);
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .hidden-track__body {
+    max-width: 34rem;
+    margin-top: 1.1rem;
+    font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem);
+    color: #efe6d6;
+    text-wrap: pretty;
+  }
+  .bonus__h {
+    font-weight: 800;
+    font-size: 0.9375rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--burst-1);
+  }
+  .bonus__list {
+    margin-top: 0.75rem;
+    padding: 0;
+    list-style: none;
+    columns: 2;
+    column-gap: clamp(2.5rem, 6vw, 6rem);
+  }
+  .bonus__item {
+    break-inside: avoid;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 0.95rem 0;
+    border-top: 1px solid rgb(241 236 224 / 0.16);
+  }
+  .bonus__item :global(.pick) {
+    margin-top: 0.2em;
+  }
+  .bonus__title {
+    font-weight: 800;
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+  .bonus__body {
+    margin-top: 0.15rem;
+    color: #e3d8c5;
+    text-wrap: pretty;
+  }
+  .langs {
+    margin-top: 1.5rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid rgb(241 236 224 / 0.16);
+    color: #efe6d6;
+  }
+  .langs__label {
+    margin-right: 0.6rem;
+    font-weight: 800;
+    font-size: 0.8125rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--burst-1);
+  }
+
+  /* ---------- Back cover (contact) ---------- */
+  .wood--back {
+    --focus: var(--ink);
+    --bx: 50%;
+    --by: 58%;
+    --brx: 86%;
+    --bry: 118%;
+    padding-bottom: var(--pad);
+  }
+  .wood--back ::selection {
+    background: var(--ink);
+    color: var(--burst-1);
+  }
+  .back {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+  .back :global(.back__jack) {
+    width: clamp(7rem, 12vw, 9.5rem);
+    rotate: -14deg;
+    margin-bottom: 1.5rem;
+  }
+  .back__h {
+    color: var(--ink);
+  }
+  .back__intro {
+    max-width: 30rem;
+    margin-top: 1rem;
+    font-weight: 500;
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+  .back__acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.875rem;
+    margin-top: 2rem;
+  }
+  .back__links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.75rem;
+    margin-top: 1.75rem;
+    padding: 0;
+    list-style: none;
+  }
+  .back__links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding-block: 0.3rem;
+    font-weight: 800;
+    text-decoration: underline;
+    text-decoration-color: rgb(29 20 14 / 0.4);
+  }
+  .back__links a:hover {
+    text-decoration-color: var(--ink);
+  }
+
+  /* ---------- Footer ---------- */
+  .foot {
+    position: relative;
+    z-index: 2;
+    padding: 2rem var(--gutter) 112px;
+    background: var(--ink);
+    color: #d6c6aa;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    text-align: center;
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1239.98px) {
+    /* Stacked hero: the amber core moves behind the pickguard, text stays on the burnt orange. */
+    .top {
+      --bx: 50%;
+      --by: 76%;
+      --brx: 75%;
+      --bry: 34%;
+      --ex: 30%;
+      --ey: 30%;
+    }
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      padding-right: var(--gutter);
+    }
+    h1 {
+      max-width: 16ch;
+    }
+    .hero :global(.hero__guard) {
+      justify-self: center;
+      max-width: 44rem;
+    }
+  }
+  @media (max-width: 959.98px) {
+    .sides,
+    .people,
+    .now {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bonus__list {
+      columns: 1;
+    }
+    .hidden-track {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+    }
+    .hidden-track__title,
+    .hidden-track__tag,
+    .hidden-track__body {
+      grid-column: 1;
+      grid-row: auto;
+    }
+    .vinyl {
+      width: min(70%, 22rem);
+    }
+    .verses {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .disco__item {
+      grid-template-columns: 3.25rem minmax(0, 1fr);
+    }
+    .disco__body {
+      grid-column: 2;
+    }
+  }
+  @media (max-width: 759.98px) {
+    .lens-record {
+      font-size: 1rem;
+    }
+    .mast {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      padding-top: 1rem;
+      gap: 0.6rem 0.75rem;
+    }
+    .mast :global(.lang-switch__link) {
+      min-width: 2.2rem;
+      min-height: 2.1rem;
+      font-size: 0.875rem;
+    }
+    .mast__id {
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+    .mast__name {
+      font-size: 1.375rem;
+    }
+    .mast__role {
+      font-size: 0.875rem;
+    }
+    .mast__id {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .mast :global(.mast__lang) {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .mast__nav {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .mast__nav ul {
+      gap: 0 1.1rem;
+    }
+    .mast__nav a {
+      font-size: 0.9375rem;
+      padding-block: 0.3rem;
+    }
+    .hero {
+      padding-inline: var(--gutter);
+      padding-top: 1.25rem;
+    }
+    h1 {
+      max-width: none;
+    }
+    .hero__acts .btn {
+      flex: 1 1 auto;
+    }
+    .hero :global(.hero__guard) {
+      margin-top: 0.75rem;
+      margin-inline: calc(-0.5 * var(--gutter));
+      width: calc(100% + var(--gutter));
+    }
+    .hero :global(.hero__guard .guard__body) {
+      padding: 3rem 2rem 3.5rem 2.4rem;
+    }
+    /* On phones the amber core sits behind the pickguard: text stays on the burnt orange. */
+    .top {
+      --bx: 50%;
+      --by: 74%;
+      --brx: 110%;
+      --bry: 34%;
+      --ex: 30%;
+      --ey: 26%;
+      --erx: 160%;
+      --ery: 110%;
+    }
+    .wood--now {
+      --bx: 40%;
+      --by: 12%;
+      --brx: 160%;
+      --bry: 62%;
+    }
+    .wood--back {
+      --by: 50%;
+      --brx: 150%;
+      --bry: 110%;
+    }
+    .tl {
+      font-size: 0.9375rem;
+    }
+    .tl__row a {
+      grid-template-columns: 1.9rem minmax(0, 1fr) auto;
+      gap: 0.5rem;
+    }
+    .credit {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .track__head {
+      flex-wrap: wrap;
+      row-gap: 0.2rem;
+    }
+    .track__title {
+      flex: 1 1 100%;
+    }
+    .track__lead {
+      display: none;
+    }
+    .track__time {
+      max-width: none;
+      padding-left: 3rem;
+      text-align: left;
+    }
+    .track__body,
+    .track__now {
+      padding-left: 0;
+      margin-left: 0;
+    }
+    .track__body {
+      padding-left: 3rem;
+    }
+    .track__now {
+      margin-left: 3rem;
+    }
+    .track.is-now {
+      margin-inline: -0.75rem;
+      padding-inline: 0.75rem;
+    }
+    .sheet {
+      rotate: -0.4deg;
+      margin-inline: calc(-0.4 * var(--gutter));
+    }
+    .session {
+      flex-wrap: wrap;
+      row-gap: 0.1rem;
+    }
+    .session__what {
+      flex: 1 1 100%;
+    }
+    .session__lead {
+      display: none;
+    }
+    .session__role {
+      text-align: left;
+    }
+    .back__acts .btn {
+      width: 100%;
+    }
+    .btn--line-ink {
+      align-items: center;
+    }
+  }
+  @media (max-width: 420px) {
+    .track__body,
+    .track__time {
+      padding-left: 0;
+    }
+    .track__now {
+      margin-left: 0;
+    }
+  }
+  /* ---------- the expertise map on liner paper ---------- */
+  .lens-record :global(.xmap) {
+    position: relative;
+    z-index: 1;
+    padding: 0 var(--gutter) calc(var(--pad) + var(--curve));
+    margin-top: calc(-1 * var(--curve));
+    background-color: var(--paper);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.24 0 0 0 0 0.12 0 0 0 0.7 -0.3'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23p)'/%3E%3C/svg%3E");
+    scroll-margin-top: 1rem;
+  }
+  .lens-record :global(.xmap .xm-wrap) {
+    padding-top: clamp(2rem, 4vw, 3rem);
+    border-top: 3px double var(--ink);
+  }
+  .lens-record :global(.xmap .xm-title) {
+    font-synthesis: none;
+    text-wrap: balance;
+  }
+  /* The viewer: a lacquered guitar body, its curves cut like the bound edges of the lens. */
+  .lens-record :global(.xmap .xm-viewer) {
+    border-radius: 1.75rem;
+    background-color: #24110a;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.06 0.003' numOctaves='2' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.05 0 0 0 0 0.02 0 0 0 0 0.01 0 0 0 0.6 -0.26'/%3E%3C/filter%3E%3Crect width='520' height='520' filter='url(%23w)'/%3E%3C/svg%3E"),
+      radial-gradient(70% 120% at 22% 50%, #4a2210 0%, #2e150b 55%, #1a0c06 100%);
+    box-shadow:
+      inset 0 0 0 3px #f1ece0,
+      inset 0 0 0 4.5px #1d140e,
+      0 22px 40px -22px rgba(30, 10, 2, 0.75);
+  }
+  .lens-record :global(.xmap .xm-stage) {
+    background: radial-gradient(
+      60% 60% at 50% 48%,
+      #f2a83b 0%,
+      #ee9f39 22%,
+      #df8a30 40%,
+      #c86a25 56%,
+      #b4561c 68%,
+      #8a3d16 82%,
+      #4a210e 94%,
+      #2e150b 100%
+    );
+  }
+  .lens-record :global(.xmap .xm-bar),
+  .lens-record :global(.xmap .xm-key) {
+    padding-inline: 1.4rem;
+  }
+  .lens-record :global(.xmap .xm-panel),
+  .lens-record :global(.xmap .xm-index) {
+    border-top: 3px double var(--ink);
+    box-shadow: none;
+  }
+  .lens-record :global(.xmap .xm-ind__name),
+  .lens-record :global(.xmap .xm-proj__name),
+  .lens-record :global(.xmap .xm-index__title) {
+    font-size: clamp(1.4rem, 1.1rem + 0.9vw, 1.85rem);
+    font-weight: 400;
+    font-synthesis: none;
+    line-height: 1.12;
+  }
+  .lens-record :global(.xmap .xm-btn) {
+    border-color: rgba(255, 243, 224, 0.55);
+  }
+  .lens-record :global(.xmap .xm-btn:hover:not([aria-disabled='true'])) {
+    border-color: var(--burst-1);
+  }
+  .lens-record :global(.xmap .xm-status) {
+    border-radius: 1rem;
+  }
+  .lens-record :global(.xmap .xm-chip) {
+    border-color: rgba(29, 20, 14, 0.28);
+    background: #fffaf0;
+  }
+  .lens-record :global(.xmap .xm-chip:hover) {
+    border-color: var(--ink);
+    background: #fffaf0;
+  }
+  .lens-record :global(.xmap .xm-chip[aria-pressed='true']) {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--burst-1);
+  }
+  .lens-record :global(.xmap .xm-swatch) {
+    background: #1d140e;
+  }
+  .lens-record :global(.xmap .xm-search__input) {
+    border-radius: 999px;
+    background: #fffaf0;
+  }
+  .lens-record :global(.xmap[data-full]) {
+    margin-top: 0;
+    padding: clamp(0.75rem, 2vw, 1.5rem);
+  }
+  .lens-record :global(.xmap[data-full] .xm-wrap) {
+    padding-top: 0;
+    border-top: 0;
+  }
+</style>

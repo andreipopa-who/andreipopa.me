@@ -1,0 +1,63 @@
+---
+/**
+ * The curved edge of a guitar body: cream binding between two black purfling
+ * lines, drawn on the same half-ellipse that the section's border-radius cuts.
+ * `rim` draws the glossy outer edge of a vinyl record instead.
+ */
+interface Props {
+  edge: 'top' | 'bottom';
+  rim?: boolean;
+}
+const { edge, rim = false } = Astro.props;
+const d = edge === 'bottom' ? 'M0 0A50 100 0 0 0 100 0' : 'M0 100A50 100 0 0 1 100 100';
+---
+<svg
+  class:list={['binding', `binding--${edge}`, rim && 'binding--rim']}
+  viewBox="0 0 100 100"
+  preserveAspectRatio="none"
+  aria-hidden="true"
+  focusable="false"
+>
+  {rim ? (
+    <path class="binding__rim" d={d} />
+  ) : (
+    <>
+      <path class="binding__purfling" d={d} />
+      <path class="binding__cream" d={d} />
+    </>
+  )}
+</svg>
+
+<style>
+  .binding {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: var(--curve);
+    overflow: visible;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .binding--bottom {
+    bottom: 0;
+  }
+  .binding--top {
+    top: 0;
+  }
+  path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  .binding__purfling {
+    stroke: #1d140e;
+    stroke-width: 11px;
+  }
+  .binding__cream {
+    stroke: #efe6d2;
+    stroke-width: 5.5px;
+  }
+  .binding__rim {
+    stroke: rgb(255 255 255 / 0.16);
+    stroke-width: 2px;
+  }
+</style>

@@ -1,0 +1,44 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/fonts.css';
+import '../styles/base.css';
+import type { Story } from '../content/types';
+import LensDock from '../components/LensDock.astro';
+import { LANGS, DEFAULT_LENS, lensPath, type LensId } from '../lenses';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+}
+const { story, lens } = Astro.props;
+const site = Astro.site ?? new URL('https://andreipopa.me');
+const abs = (path: string) => new URL(path, site).href;
+// Every lens tells the same story: the belt is the canonical page per language.
+const canonical = abs(lensPath(story.lang, DEFAULT_LENS));
+const ogLocale = { en: 'en_GB', ro: 'ro_RO', fr: 'fr_FR' }[story.lang];
+---
+<!doctype html>
+<html lang={story.lang} data-lens={lens}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{story.meta.title}</title>
+    <meta name="description" content={story.meta.description} />
+    <link rel="canonical" href={canonical} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={abs(lensPath(l, lens))} />)}
+    <link rel="alternate" hreflang="x-default" href={abs(lensPath('en', lens))} />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content={story.meta.title} />
+    <meta property="og:description" content={story.meta.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={ogLocale} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {!story.reviewed && <meta name="robots" content="noindex" />}
+    <ClientRouter />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{story.a11y.skip}</a>
+    <slot />
+    <LensDock story={story} lens={lens} />
+  </body>
+</html>

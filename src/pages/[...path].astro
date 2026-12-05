@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro';
+import { getStory } from '../content';
+import type { Lang } from '../content/types';
+import { LANGS, LENSES, lensPath, type LensId } from '../lenses';
+import Belt from '../themes/Belt.astro';
+import Topo from '../themes/Topo.astro';
+import Program from '../themes/Program.astro';
+import Record from '../themes/Record.astro';
+import Mountain from '../themes/Mountain.astro';
+
+export function getStaticPaths() {
+  return LANGS.flatMap((lang) =>
+    LENSES.map((lens) => {
+      const path = lensPath(lang, lens).replace(/^\/|\/$/g, '');
+      return { params: { path: path || undefined }, props: { lang, lens } };
+    }),
+  );
+}
+
+const { lang, lens } = Astro.props as { lang: Lang; lens: LensId };
+const story = getStory(lang);
+const themes = { belt: Belt, topo: Topo, program: Program, record: Record, mountain: Mountain };
+const Theme = themes[lens];
+---
+<Base story={story} lens={lens}>
+  <Theme story={story} lens={lens} />
+</Base>

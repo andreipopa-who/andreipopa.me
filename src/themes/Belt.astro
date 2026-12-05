@@ -1,0 +1,323 @@
+---
+/**
+ * The belt lens (default, the brand identity): the judo dojo seen from above.
+ * Blue competition mat with tatami seams, the yellow safety band as the header,
+ * heavy gi cotton panels carrying the text, and the career as a stitched belt
+ * knotted at green, the rank Andrei wears now. Everything visible comes from
+ * Story or from ./belt/copy.ts (world labels only).
+ */
+import type { Story } from '../content/types';
+import type { LensId } from '../lenses';
+import LangSwitch from '../components/LangSwitch.astro';
+import ExpertiseMap from '../components/ExpertiseMap.astro';
+import Knot from './belt/Knot.astro';
+import LoopBelt from './belt/LoopBelt.astro';
+import { copy } from './belt/copy';
+import { dash, futureRanks, rankGroups, rankStyle } from './belt/ranks';
+import './belt/belt.css';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+}
+const { story, lens } = Astro.props;
+const t = copy[story.lang];
+
+const groups = rankGroups(story.chapters, t.onward);
+const worn = groups.find((g) => g.current) ?? groups[groups.length - 1];
+const future = futureRanks(groups);
+const futureLabel = future.map((r) => t.rank[r]).join(' · ');
+const current = story.chapters.find((c) => c.current) ?? story.chapters[story.chapters.length - 1];
+
+const nav = (['story', 'people', 'values', 'projects', 'map', 'off', 'contact'] as const).map((id) => ({
+  id,
+  label: story.nav[id],
+}));
+
+// Belt pieces get wider with the number of chapters they hold.
+const weight = (n: number) => (1 + 0.6 * n).toFixed(2);
+const beltCols = [
+  // the first piece also carries the page margin before its label
+  ...groups.map(
+    (g, i) => `minmax(0, ${(Number(weight(g.chapters.length)) + (i === 0 ? 0.4 : 0)).toFixed(2)}fr)${g === worn ? ' var(--knot-col)' : ''}`,
+  ),
+  future.length ? 'minmax(0, 2.2fr)' : '',
+]
+  .filter(Boolean)
+  .join(' ');
+
+// The headline ends in its accent: the rest of `why`, then `whyAccent` in mat blue.
+const accentAt = story.whyAccent ? story.why.lastIndexOf(story.whyAccent) : -1;
+const whyLead = accentAt >= 0 ? story.why.slice(0, accentAt) : story.why;
+const whyAccent = accentAt >= 0 ? story.why.slice(accentAt) : '';
+
+const judo = story.hobbies.find((h) => h.id === 'judo');
+const hobbies = story.hobbies.filter((h) => h.id !== 'judo');
+---
+<div class="lens-belt">
+  <header class="band band--head">
+    <div class="band__inner">
+      <p class="band__id">
+        <span class="band__name">{story.name}</span>
+        <span class="band__role">{story.role} · <span class="band__place">{story.place}</span></span>
+      </p>
+      <nav class="band__nav" aria-label={t.sections}>
+        <ul>
+          {nav.map((n) => (
+            <li><a href={`#${n.id}`}>{n.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <LangSwitch story={story} lens={lens} class="band__lang" />
+    </div>
+  </header>
+
+  <section class="hero" aria-labelledby="belt-why">
+    <div class="hero__stage">
+      <div class="gi hero__panel">
+        <h1 id="belt-why" transition:name="why">{whyLead}{whyAccent && <span class="hero__accent">{whyAccent}</span>}</h1>
+        <p class="hero__lede">{story.lede}</p>
+        <div class="hero__acts">
+          <a class="btn btn--primary" href={story.contact.bookHref} transition:name="book">{story.contact.book}</a>
+          <a class="btn btn--ghost" href={`mailto:${story.contact.email}`}>{story.contact.emailLabel}</a>
+        </div>
+      </div>
+      <aside class="hero__rank" aria-labelledby="belt-still" style={rankStyle(worn.rank)}>
+        <p class="hero__still" id="belt-still">{story.greenBelt.title}</p>
+        <p class="hero__body">{story.greenBelt.body}</p>
+        <p class="hero__now">
+          <span class="swatch" aria-hidden="true"></span>
+          <span>{dash(current.period)} · {current.short}</span>
+        </p>
+      </aside>
+    </div>
+
+    <ol class="belt" aria-label={t.beltLabel} style={`--cols: ${beltCols}; --n: ${groups.length + (future.length ? 1 : 0)}`}>
+      {groups.map((g, i) => (
+        <li class:list={['belt__seg', g === worn && 'belt__seg--worn']} style={`${rankStyle(g.rank)}; --i: ${i}`}>
+          <a class="belt__label" href={`#rank-${g.rank}`}>
+            <span class="belt__rank">{t.rank[g.rank]}</span>
+            <span class="belt__sep" aria-hidden="true"> · </span>
+            <span class="belt__period">{g.period}</span>
+          </a>
+          <span class="belt__piece" aria-hidden="true"></span>
+          <ul class="belt__shorts">
+            {g.chapters.map((c) => (
+              <li>{c.short}</li>
+            ))}
+          </ul>
+          {g === worn && (
+            <span class="belt__knot" aria-hidden="true">
+              <Knot orientation="across" />
+            </span>
+          )}
+        </li>
+      ))}
+      {future.length > 0 && (
+        <li class="belt__seg belt__seg--future" style={`--i: ${groups.length}`}>
+          <p class="belt__label">
+            <span class="belt__rank">{futureLabel}</span>
+            <span class="belt__sep" aria-hidden="true"> · </span>
+            <span class="belt__period belt__notyet">{t.notYet}</span>
+          </p>
+          <span class="belt__piece" aria-hidden="true"></span>
+        </li>
+      )}
+    </ol>
+  </section>
+
+  <main id="main">
+    <section id="story" class="sec story" aria-labelledby="belt-h-story">
+      <div class="wrap">
+        <h2 class="sec__title" id="belt-h-story">{story.sections.story}</h2>
+        <p class="story__pascal">{story.pascalLine}</p>
+      </div>
+      <ol class="ranks wrap">
+        {groups.map((g) => (
+          <li class:list={['rank', `rank--${g.rank}`]} id={`rank-${g.rank}`} style={rankStyle(g.rank)}>
+            <p class="rank__tag">{t.rank[g.rank]} · {g.period}</p>
+            <ol class="chapters">
+              {g.chapters.map((c) => (
+                <li class:list={['chapter', c.current && 'chapter--now']} aria-current={c.current ? 'step' : undefined}>
+                  <p class="chapter__when">
+                    <span class="chapter__period">{dash(c.period)}</span>
+                    {c.current && <span class="chapter__now">{t.now}</span>}
+                  </p>
+                  <article class="gi chapter__panel">
+                    <h3>{c.title}</h3>
+                    <p>{c.body}</p>
+                  </article>
+                  {c.current && <Knot orientation="along" class="chapter__knot" />}
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+        {future.length > 0 && (
+          <li class="rank rank--future">
+            <p class="rank__tag">{futureLabel}</p>
+            <p class="future__line">{t.notYet}</p>
+          </li>
+        )}
+      </ol>
+    </section>
+
+    <div class="boundary" aria-hidden="true"></div>
+
+    <section id="people" class="sec people" aria-labelledby="belt-h-people">
+      <div class="wrap">
+        <h2 class="sec__title" id="belt-h-people">{story.sections.people}</h2>
+        <p class="sec__intro">{story.sections.peopleIntro}</p>
+        <ul class="gi cloth">
+          {story.circles.map((c) => (
+            <li class="cloth__part">
+              <h3>{c.title}</h3>
+              <p>{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <div class="boundary" aria-hidden="true"></div>
+
+    <section id="values" class="sec values" aria-labelledby="belt-h-values">
+      <div class="wrap">
+        <h2 class="sec__title" id="belt-h-values">{story.sections.values}</h2>
+        <ul class="code">
+          {story.values.map((v) => (
+            <li class="code__row">
+              <h3 class="code__name">{v.name}</h3>
+              <div class="code__text">
+                <p class="code__meaning">{v.meaning}</p>
+                {v.aside && <p class="gi code__aside">{v.aside}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <div class="boundary" aria-hidden="true"></div>
+
+    <section id="now" class="sec now" aria-labelledby="belt-h-now">
+      <div class="wrap">
+        <h2 class="sec__title" id="belt-h-now">{story.sections.now}</h2>
+        <div class="gi now__panel" style={rankStyle(worn.rank)}>
+          <div class="now__text">
+            <h3 class="now__title">{story.now.title}</h3>
+            <p class="now__body">{story.now.body}</p>
+          </div>
+          <ul class="now__points">
+            {story.now.points.map((p) => (
+              <li>{p}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <div class="boundary" aria-hidden="true"></div>
+
+    <section id="projects" class="sec projects" aria-labelledby="belt-h-projects">
+      <div class="wrap">
+        <h2 class="sec__title" id="belt-h-projects">{story.sections.projects}</h2>
+        <ul class="gi products">
+          {story.projects.map((p) => (
+            <li class="product">
+              <h3 class="product__name">
+                {p.href ? (
+                  <a href={p.href}>
+                    {p.name}
+                    <svg class="out" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                      <path d="M5 3.5h7.5V11M12.2 3.8 3.5 12.5" />
+                    </svg>
+                  </a>
+                ) : (
+                  p.name
+                )}
+              </h3>
+              <p class="product__body">{p.body}</p>
+              <p class="product__status"><span class="tag">{p.status}</span></p>
+            </li>
+          ))}
+        </ul>
+
+        <div class="work">
+          <h3 class="work__title">{story.sections.work}</h3>
+          <p class="sec__intro">{story.sections.workIntro}</p>
+          <ul class="gi work__list">
+            {story.work.map((w) => (
+              <li>
+                <span class="work__what">{w.what}</span>
+                <span class="work__role">{w.role}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <div class="boundary" aria-hidden="true"></div>
+
+    <ExpertiseMap story={story} lens={lens} class="sec" />
+
+    <div class="boundary" aria-hidden="true"></div>
+
+    <section id="off" class="sec off" aria-labelledby="belt-h-off">
+      <div class="wrap">
+        <h2 class="sec__title" id="belt-h-off">{story.sections.off}</h2>
+        <div class="off__grid">
+          <article class="gi off__belt" style={rankStyle('green')}>
+            <h3 class="off__judo">{judo?.title ?? story.greenBelt.title}</h3>
+            {judo && <p class="off__still">{story.greenBelt.title}</p>}
+            <p class="off__body">{story.greenBelt.body}</p>
+            <LoopBelt />
+          </article>
+          <ul class="gi off__list">
+            {hobbies.map((h) => (
+              <li>
+                <h3>{h.title}</h3>
+                <p>{h.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p class="off__langs">
+          <span class="tag">{t.languages}</span>
+          <span>{story.languages}</span>
+        </p>
+      </div>
+    </section>
+
+    <div class="boundary" aria-hidden="true"></div>
+
+    <section id="contact" class="sec contact" aria-labelledby="belt-h-contact">
+      <div class="wrap">
+        <div class="gi contact__panel">
+          <div class="contact__lead">
+            <h2 class="contact__title" id="belt-h-contact">{story.sections.contact}</h2>
+            <p class="contact__intro">{story.sections.contactIntro}</p>
+          </div>
+          <div class="contact__acts">
+            <a class="btn btn--primary btn--big" href={story.contact.bookHref}>{story.contact.book}</a>
+            <a class="contact__mail" href={`mailto:${story.contact.email}`}>
+              <span class="contact__mail-label">{story.contact.emailLabel}</span>
+              <span class="contact__mail-addr">{story.contact.email}</span>
+            </a>
+            <ul class="contact__links">
+              <li><a href={story.contact.github}>{story.contact.githubLabel}</a></li>
+              {story.contact.linkedin && <li><a href={story.contact.linkedin}>{story.contact.linkedinLabel}</a></li>}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="band band--foot">
+    <div class="band__inner">
+      <p class="band__foot">{story.footer}</p>
+    </div>
+  </footer>
+</div>

@@ -1,0 +1,31 @@
+---
+/** EN · RO · FR, keeping the current lens. Unstyled: themes style `.lang-switch*`. */
+import type { Story } from '../content/types';
+import { LANGS, lensPath, type LensId } from '../lenses';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+  class?: string;
+}
+const { story, lens, class: className } = Astro.props;
+const names = { en: 'English', ro: 'Română', fr: 'Français' } as const;
+---
+<nav class:list={['lang-switch', className]} aria-label={story.langSwitch.label}>
+  <ul class="lang-switch__list">
+    {LANGS.map((l) => (
+      <li class="lang-switch__item">
+        <a
+          class="lang-switch__link"
+          href={lensPath(l, lens)}
+          hreflang={l}
+          lang={l}
+          title={names[l]}
+          aria-current={l === story.lang ? 'true' : undefined}
+        >
+          {l.toUpperCase()}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>

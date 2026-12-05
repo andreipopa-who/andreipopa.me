@@ -1,0 +1,39 @@
+---
+/** Shared gradients for the record lens SVGs (chrome screws, record labels, picks, jack plate). */
+---
+<svg class="rec-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="rec-chrome" cx="34%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#fdfdfe" />
+      <stop offset="0.42" stop-color="#d3d6db" />
+      <stop offset="0.78" stop-color="#959aa3" />
+      <stop offset="1" stop-color="#6b7079" />
+    </radialGradient>
+    <radialGradient id="rec-label" cx="50%" cy="56%" r="62%">
+      <stop offset="0" stop-color="#f2a83b" />
+      <stop offset="0.5" stop-color="#d9802c" />
+      <stop offset="0.82" stop-color="#b4561c" />
+      <stop offset="1" stop-color="#6e2f12" />
+    </radialGradient>
+    <linearGradient id="rec-pick" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#e08a35" />
+      <stop offset="0.55" stop-color="#a14a17" />
+      <stop offset="1" stop-color="#5e2a10" />
+    </linearGradient>
+    <linearGradient id="rec-plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f7f8" />
+      <stop offset="0.48" stop-color="#bfc3c9" />
+      <stop offset="0.52" stop-color="#a9adb4" />
+      <stop offset="1" stop-color="#787d86" />
+    </linearGradient>
+  </defs>
+</svg>
+
+<style>
+  .rec-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+</style>

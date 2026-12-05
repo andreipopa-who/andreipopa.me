@@ -1,0 +1,19 @@
+---
+/** The green belt tied in a loop, as it is worn: drawn for the "Off the clock" judo panel. Decorative. */
+import Knot from './Knot.astro';
+
+const cx = 260;
+const cy = 110;
+const rx = 200;
+const ry = 70;
+const arc = (o: number, top: boolean) =>
+  `M${cx - rx - o} ${cy}A${rx + o} ${ry + o} 0 0 ${top ? 1 : 0} ${cx + rx + o} ${cy}`;
+const offsets = [-16, -8, 0, 8, 16];
+---
+<svg class="loop" viewBox="0 0 520 312" aria-hidden="true" focusable="false">
+  <path class="loop__back" d={arc(0, true)} />
+  {offsets.map((o) => <path class="loop__stitch" d={arc(o, true)} />)}
+  <path class="loop__front" d={arc(0, false)} />
+  {offsets.map((o) => <path class="loop__stitch" d={arc(o, false)} />)}
+  <Knot orientation="across" bands={false} x={cx - 64} y={cy + ry - 23 - 14} />
+</svg>

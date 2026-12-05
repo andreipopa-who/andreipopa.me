@@ -1,0 +1,1250 @@
+---
+/**
+ * The expertise map: industries → projects → stack, as a zoomable circle pack.
+ * One shared component placed in every lens after #projects, skinned per lens
+ * like the dock. The layout is computed here at build time (d3-hierarchy pack)
+ * and shipped as static SVG; a small script tweens the viewBox.
+ *
+ * Skin API (set on html[data-lens="<lens>"]; every one has a default):
+ *   --map-bg            surface of the map viewer and panels
+ *   --map-ink           text on that surface
+ *   --map-muted         secondary text on that surface
+ *   --map-line          rules, frames and circle outlines
+ *   --map-accent        hover, focus, the selected technology
+ *   --map-accent-ink    text on the accent
+ *   --map-industry      industry circle fill
+ *   --map-project       project circle fill (layer colours must keep 3:1 on it)
+ *   --map-dim           opacity of nodes a selection leaves out
+ *   --map-font          body face;  --map-font-display  heading face
+ *   --map-radius        corner radius of the viewer, panels and controls
+ *   --map-layer-frontend | -backend | -data | -ai | -infra | -craft
+ * Optional, for the section's own framing in a lens:
+ *   --map-heading, --map-intro (title and intro colours, if the section sits on
+ *   another ground than the panels), --map-h2-size, --map-h2-weight, --map-h2-case,
+ *   --map-h2-leading, --map-h2-tracking, --map-h2-stretch, --map-stage-bg,
+ *   --map-panel-bg, --map-panel-ink, --map-panel-muted, --map-frame (viewer border),
+ *   --map-panel-line, --map-panel-radius, --map-panel-frame, --map-panel-pad,
+ *   --map-shadow, --map-focus, --map-viewer-focus, --map-hover, --map-hit (ring of
+ *   the industries and projects a selection matches), --map-industry-ink,
+ *   --map-label-ink, --map-label-scale, --map-label-weight, --map-root-dim (opacity
+ *   of projects and techs at the top level), --map-intro-size, --map-intro-leading,
+ *   --map-chip-bg, --map-chip-ink, --map-max, --map-gutter,
+ *   --map-full-bg (full-screen ground), --map-sticky-top (height of a sticky header).
+ *
+ * Props: { story, lens } plus optional `class` and attributes for the section, and a
+ * `frame` slot for world decoration drawn by the lens (a window title, a sector tag).
+ */
+import type { Plural, Story } from '../content/types';
+import type { LensId } from '../lenses';
+import type { Layer, Tech } from '../content/expertise-types';
+import { expertise } from '../content/expertise';
+import { FRAME, LAYERS, layoutMap, type LabelSpec, type Labels } from './expertise-map/layout';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+  class?: string;
+  [attr: string]: unknown;
+}
+const { story, lens, class: className, ...attrs } = Astro.props;
+const lang = story.lang;
+const m = story.map;
+const L = layoutMap(expertise, lang);
+
+const rules = new Intl.PluralRules(lang);
+const count = (p: Plural, n: number) => (p[rules.select(n)] ?? p.other).replace('{n}', String(n));
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+const techById = new Map(expertise.techs.map((t) => [t.id, t]));
+const industryById = new Map(expertise.industries.map((i) => [i.id, i]));
+const placed = new Set(L.industries.map((i) => i.id));
+const industries = expertise.industries.filter((i) => placed.has(i.id));
+const projectsOf = (id: string) => expertise.projects.filter((p) => p.industry === id && p.tech.some((t) => techById.has(t)));
+
+// Where each technology was used, for the index and the selection line.
+const usage = new Map<string, { projects: Set<string>; industries: Set<string> }>();
+for (const p of expertise.projects) {
+  if (!placed.has(p.industry)) continue;
+  for (const t of p.tech) {
+    if (!techById.has(t)) continue;
+    const u = usage.get(t) ?? { projects: new Set(), industries: new Set() };
+    u.projects.add(p.id);
+    u.industries.add(p.industry);
+    usage.set(t, u);
+  }
+}
+const collator = new Intl.Collator(lang, { sensitivity: 'base' });
+const indexed = LAYERS.map((layer) => ({
+  layer,
+  techs: expertise.techs
+    .filter((t) => t.layer === layer && usage.has(t.id))
+    .sort((a, b) => collator.compare(a.name, b.name)),
+})).filter((g) => g.techs.length > 0);
+const layersUsed = indexed.map((g) => g.layer);
+const line = (t: Tech) => {
+  const u = usage.get(t.id)!;
+  return [t.name, m.since.replace('{year}', String(t.since)), count(m.projects, u.projects.size), count(m.industries, u.industries.size)].join(' · ');
+};
+
+// Stack of one project grouped by layer, in stack order.
+const stackOf = (ids: string[]) =>
+  LAYERS.map((layer) => ({ layer, techs: ids.map((id) => techById.get(id)).filter((t): t is Tech => t?.layer === layer) })).filter(
+    (g) => g.techs.length > 0,
+  );
+
+// SVG geometry.
+const pad = L.root.r * (1 / FRAME - 1);
+const vb = [L.root.x - L.root.r - pad, L.root.y - L.root.r - pad, 2 * (L.root.r + pad), 2 * (L.root.r + pad)]
+  .map((n) => n.toFixed(2))
+  .join(' ');
+const leafR = L.industries[0]?.projects[0]?.techs[0]?.r ?? 10;
+// Labels keep a constant on-screen size: font-size = px * --u (user units per CSS px).
+// The script keeps --u current; this first value assumes a ~560px stage.
+const u0 = ((2 * (L.root.r + pad)) / 560).toFixed(4);
+
+/** tspans for a label centred on (x, y); sizes in em so they follow the live font-size. */
+const P1 = 1.16;
+const SUB = 0.82;
+const P2 = P1 * SUB;
+const GAP = 0.22;
+function spans(label: LabelSpec) {
+  const a = label.lines.length;
+  const b = label.sub?.length ?? 0;
+  const y0 = b ? (0.5 - (a - 1) * P1 - GAP - b * P2) / 2 : 0.35 - (a - 1) * (P1 / 2);
+  const out: { text: string; dy: string; sub: boolean }[] = label.lines.map((text, i) => ({
+    text,
+    dy: `${(i === 0 ? y0 : P1).toFixed(3)}em`,
+    sub: false,
+  }));
+  (label.sub ?? []).forEach((text, j) => out.push({ text, dy: `${(j === 0 ? (GAP + P2) / SUB : P1).toFixed(3)}em`, sub: true }));
+  return out;
+}
+
+const allProjects = L.industries.flatMap((i) => i.projects);
+/** One label, or a narrow and a wide variant when their wraps differ. */
+const variants = (l: Labels) =>
+  l.n.lines.join('|') === l.w.lines.join('|') && (l.n.sub ?? []).join('|') === (l.w.sub ?? []).join('|') && l.n.x === l.w.x
+    ? [{ spec: l.w, cls: '' }]
+    : [
+        { spec: l.n, cls: 'xm-v-n' },
+        { spec: l.w, cls: 'xm-v-w' },
+      ];
+const layerName = (layer: Layer) => expertise.layers[layer][lang];
+---
+<section
+  id="map"
+  class:list={['xmap', `xmap--${lens}`, className]}
+  data-xmap
+  data-level="root"
+  aria-labelledby="xm-title"
+  {...attrs}
+>
+  <slot name="frame" />
+  <div class="xm-wrap">
+  <div class="xm-head">
+    <h2 class="xm-title" id="xm-title">{m.title}</h2>
+    <p class="xm-intro">{m.intro}</p>
+  </div>
+
+  <div class="xm-body">
+    <div class="xm-viewer">
+      <div class="xm-bar">
+        <ol class="xm-crumbs" data-xm-crumbs>
+          <li><span class="xm-crumb" aria-current="location">{m.all}</span></li>
+        </ol>
+        <div class="xm-tools">
+          <button type="button" class="xm-btn" data-xm-act="out" aria-disabled="true" title={m.back}>
+            <svg class="xm-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5M7.5 10.5h6" />
+            </svg>
+            <span class="xm-btn__label">{m.back}</span>
+          </button>
+          <button type="button" class="xm-btn" data-xm-act="full" data-explore={m.explore} data-exit={m.exitFull} title={m.explore}>
+            <svg class="xm-ico xm-ico--open" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+            </svg>
+            <svg class="xm-ico xm-ico--close" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />
+            </svg>
+            <span class="xm-btn__label" data-xm-full-label>{m.explore}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="xm-stage">
+        <svg
+          class="xm-svg"
+          viewBox={vb}
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+          focusable="false"
+          data-root={`${L.root.x} ${L.root.y} ${L.root.r}`}
+          data-frame={FRAME}
+          style={`--u: ${u0}; --leaf-r: ${leafR}`}
+        >
+          <g class="xm-nodes">
+            {L.industries.map((ind) => (
+              <g class="xm-g xm-g--ind" data-id={ind.id}>
+                <circle class="xm-c xm-c--ind" data-kind="industry" data-id={ind.id} data-industry={ind.id} cx={ind.x} cy={ind.y} r={ind.r} />
+                {ind.projects.map((p) => (
+                  <g class="xm-g xm-g--proj" data-id={p.id} data-industry={ind.id}>
+                    <circle class="xm-c xm-c--proj" data-kind="project" data-id={p.id} data-industry={ind.id} cx={p.x} cy={p.y} r={p.r} />
+                    {p.techs.map((t) => (
+                      <circle
+                        class="xm-c xm-c--tech"
+                        data-kind="tech"
+                        data-id={t.id}
+                        data-industry={ind.id}
+                        data-project={p.id}
+                        data-tech={t.tech}
+                        data-layer={t.layer}
+                        cx={t.x}
+                        cy={t.y}
+                        r={t.r}
+                      />
+                    ))}
+                  </g>
+                ))}
+              </g>
+            ))}
+          </g>
+          <g class="xm-labels">
+            <g class="xm-lg is-on" data-for="root">
+              {L.industries.map((ind) =>
+                variants(ind.label).map((v) => (
+                  <text class:list={['xm-t xm-t--ind', v.cls]} x={v.spec.x ?? ind.x} y={ind.y} data-id={ind.id}>
+                    {spans(v.spec).map((s) => <tspan x={v.spec.x ?? ind.x} dy={s.dy}>{s.text}</tspan>)}
+                  </text>
+                )),
+              )}
+            </g>
+            {L.industries.map((ind) => (
+              <g class="xm-lg" data-for={`i:${ind.id}`}>
+                {ind.projects.map((p) =>
+                  variants(p.label).map((v) => (
+                    <text class:list={['xm-t xm-t--proj', v.cls]} x={v.spec.x ?? p.x} y={p.y} data-id={p.id}>
+                      {spans(v.spec).map((s) => (
+                        <tspan class:list={[s.sub && 'xm-t__sub']} x={v.spec.x ?? p.x} dy={s.dy}>{s.text}</tspan>
+                      ))}
+                    </text>
+                  )),
+                )}
+              </g>
+            ))}
+            {allProjects.map((p) => (
+              <g class="xm-lg" data-for={`p:${p.id}`}>
+                {p.techs.map((t) =>
+                  variants(L.techLabels.get(t.id) ?? { n: { lines: [t.tech ?? ''] }, w: { lines: [t.tech ?? ''] } }).map((v) => (
+                    <text class:list={['xm-t xm-t--tech', v.cls]} x={v.spec.x ?? t.x} y={t.y} data-tech={t.tech} data-layer={t.layer}>
+                      {spans(v.spec).map((s) => <tspan x={v.spec.x ?? t.x} dy={s.dy}>{s.text}</tspan>)}
+                    </text>
+                  )),
+                )}
+              </g>
+            ))}
+          </g>
+        </svg>
+
+        <div class="xm-status" data-xm-status hidden>
+          <p class="xm-status__line" id="xm-status-line" data-xm-line></p>
+          <button type="button" class="xm-btn xm-btn--quiet" data-xm-act="unselect" aria-describedby="xm-status-line">{m.clear}</button>
+        </div>
+      </div>
+
+      <ul class="xm-key" aria-hidden="true">
+        {layersUsed.map((layer) => (
+          <li class="xm-key__item" data-layer={layer}><span class="xm-swatch"></span>{layerName(layer)}</li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="xm-side">
+      <div class="xm-panel">
+        <div class="xm-rootview">
+          <p class="xm-hint" tabindex="-1">{m.hint}</p>
+          <ul class="xm-picks">
+            {industries.map((ind) => (
+              <li>
+                <button type="button" class="xm-pick" data-xm-go={`i:${ind.id}`} data-id={ind.id}>
+                  <span class="xm-pick__name">{ind.name[lang]}</span>
+                  <span class="xm-pick__meta">{count(m.projects, projectsOf(ind.id).length)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <ol class="xm-tree">
+          {industries.map((ind) => (
+            <li class="xm-ind" data-id={ind.id} data-name={ind.name[lang]}>
+              <div class="xm-ind__head">
+                <h3 class="xm-ind__name" tabindex="-1">{ind.name[lang]}</h3>
+                <p class="xm-ind__blurb">{industryById.get(ind.id)?.blurb[lang]}</p>
+              </div>
+              <ul class="xm-picks xm-picks--proj">
+                {projectsOf(ind.id).map((p) => (
+                  <li>
+                    <button type="button" class="xm-pick" data-xm-go={`p:${p.id}`} data-id={p.id}>
+                      <span class="xm-pick__name">{p.name[lang]}</span>
+                      <span class="xm-pick__meta">{p.role[lang]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <ol class="xm-projs">
+                {projectsOf(ind.id).map((p) => (
+                  <li class="xm-proj" data-id={p.id} data-name={p.name[lang]}>
+                    <h4 class="xm-proj__name" tabindex="-1">{p.name[lang]}</h4>
+                    <dl class="xm-role">
+                      <dt>{m.role}</dt>
+                      <dd>{p.role[lang]}</dd>
+                    </dl>
+                    <h5 class="xm-sub">{m.built}</h5>
+                    <ul class="xm-built">
+                      {p.built[lang].map((b) => <li>{b}</li>)}
+                    </ul>
+                    <h5 class="xm-sub">{m.stack}</h5>
+                    <div class="xm-stack">
+                      {stackOf(p.tech).map((g) => (
+                        <div class="xm-layer" data-layer={g.layer}>
+                          <p class="xm-layer__name" id={`xm-${p.id}-${g.layer}`}>
+                            <span class="xm-swatch" aria-hidden="true"></span>{layerName(g.layer)}
+                          </p>
+                          <ul class="xm-chips" aria-labelledby={`xm-${p.id}-${g.layer}`}>
+                            {g.techs.map((t) => (
+                              <li>
+                                <button type="button" class="xm-chip" data-tech={t.id} data-layer={t.layer} aria-pressed="false">{t.name}</button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div class="xm-index">
+        <h3 class="xm-index__title" id="xm-index-title">{m.techIndex}</h3>
+        <div class="xm-search">
+          <label class="visually-hidden" for="xm-q">{m.search}</label>
+          <svg class="xm-ico xm-search__ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" />
+          </svg>
+          <input class="xm-search__input" id="xm-q" type="search" placeholder={m.search} autocomplete="off" spellcheck="false" enterkeyhint="search" />
+          <button type="button" class="xm-btn xm-btn--quiet xm-search__clear" data-xm-act="clear-q" aria-label={`${m.clear}: ${m.search}`} hidden>{m.clear}</button>
+        </div>
+        <p class="xm-none" data-xm-none hidden>{m.noResults}</p>
+        <div class="xm-groups">
+          {indexed.map((g) => (
+            <div class="xm-group" data-layer={g.layer}>
+              <h4 class="xm-group__name" id={`xm-ix-${g.layer}`}><span class="xm-swatch" aria-hidden="true"></span>{layerName(g.layer)}</h4>
+              <ul class="xm-chips" aria-labelledby={`xm-ix-${g.layer}`}>
+                {g.techs.map((t) => (
+                  <li data-q={norm(`${t.name} ${t.id}`)}>
+                    <button type="button" class="xm-chip" data-tech={t.id} data-layer={t.layer} data-line={line(t)} aria-pressed="false">{t.name}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <p class="visually-hidden" aria-live="polite" data-xm-live></p>
+
+  <noscript>
+    <style is:inline>
+      .xmap .xm-viewer, .xmap .xm-rootview, .xmap .xm-picks--proj, .xmap .xm-search, .xmap [data-xm-live] { display: none !important; }
+      .xmap .xm-tree, .xmap .xm-ind, .xmap .xm-ind__head, .xmap .xm-projs, .xmap .xm-proj { display: block !important; }
+      .xmap .xm-body { display: block !important; }
+      .xmap .xm-ind + .xm-ind { margin-top: 2em; }
+      .xmap .xm-proj { margin-top: 1.25em; }
+      .xmap .xm-chip { pointer-events: none; }
+    </style>
+  </noscript>
+</section>
+
+<script>
+  import { boot } from './expertise-map/client';
+  boot();
+</script>
+
+<style is:global>
+  /* ---------- skin defaults (a lens overrides them on html[data-lens]) ---------- */
+  .xmap {
+    --_bg: var(--map-bg, #ffffff);
+    --_ink: var(--map-ink, #16181d);
+    --_muted: var(--map-muted, #555b66);
+    --_line: var(--map-line, #c3c8d0);
+    --_accent: var(--map-accent, #0b5fcc);
+    --_accent-ink: var(--map-accent-ink, #ffffff);
+    --_industry: var(--map-industry, #edf0f4);
+    --_project: var(--map-project, #ffffff);
+    --_dim: var(--map-dim, 0.2);
+    --_font: var(--map-font, system-ui, sans-serif);
+    --_display: var(--map-font-display, var(--_font));
+    --_radius: var(--map-radius, 8px);
+    --_stage: var(--map-stage-bg, var(--_bg));
+    --_panel: var(--map-panel-bg, var(--_bg));
+    --_panel-ink: var(--map-panel-ink, var(--_ink));
+    --_panel-muted: var(--map-panel-muted, var(--_muted));
+    --_focus: var(--map-focus, var(--_accent));
+    --_panel-radius: var(--map-panel-radius, var(--_radius));
+    --_panel-line: var(--map-panel-line, var(--_line));
+    --_label: var(--map-label-ink, var(--_ink));
+    --_label-ind: var(--map-industry-ink, var(--_label));
+    --_hover: var(--map-hover, var(--_accent));
+    --_ls: var(--map-label-scale, 1);
+    --_ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --_sticky: var(--map-sticky-top, 0px);
+
+    --l-frontend: var(--map-layer-frontend, #1f5fd1);
+    --l-backend: var(--map-layer-backend, #b4401a);
+    --l-data: var(--map-layer-data, #0f7a52);
+    --l-ai: var(--map-layer-ai, #7438c8);
+    --l-infra: var(--map-layer-infra, #2f3540);
+    --l-craft: var(--map-layer-craft, #b0245a);
+
+    position: relative;
+    container: xmap / inline-size;
+    font-family: var(--_font);
+    scroll-margin-top: var(--_sticky);
+  }
+  .xmap [data-layer='frontend'] { --lc: var(--l-frontend); }
+  .xmap [data-layer='backend'] { --lc: var(--l-backend); }
+  .xmap [data-layer='data'] { --lc: var(--l-data); }
+  .xmap [data-layer='ai'] { --lc: var(--l-ai); }
+  .xmap [data-layer='infra'] { --lc: var(--l-infra); }
+  .xmap [data-layer='craft'] { --lc: var(--l-craft); }
+
+  .xmap :where(h2, h3, h4, h5, p, ol, ul, dl, dd) {
+    margin: 0;
+  }
+  .xmap :where(ol, ul) {
+    padding: 0;
+    list-style: none;
+  }
+  .xmap :where(button) {
+    font: inherit;
+    color: inherit;
+  }
+  .xmap :where(button, input):focus-visible {
+    outline: 3px solid var(--_focus);
+    outline-offset: 2px;
+  }
+  .xmap [tabindex='-1']:focus {
+    outline: none;
+  }
+  .xmap [hidden] {
+    display: none !important;
+  }
+
+  .xmap .xm-wrap {
+    width: min(100%, var(--map-max, 100%));
+    margin-inline: auto;
+    padding-inline: var(--map-gutter, 0px);
+  }
+
+  /* ---------- heading ---------- */
+  .xmap .xm-head {
+    display: grid;
+    gap: 0.9rem;
+    margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  }
+  .xmap .xm-title {
+    max-width: 18ch;
+    font-family: var(--_display);
+    font-size: var(--map-h2-size, clamp(2.25rem, 1.4rem + 3vw, 3.75rem));
+    font-weight: var(--map-h2-weight, 800);
+    font-stretch: var(--map-h2-stretch, normal);
+    line-height: var(--map-h2-leading, 1);
+    letter-spacing: var(--map-h2-tracking, normal);
+    text-transform: var(--map-h2-case, none);
+    text-wrap: balance;
+    color: var(--map-heading, var(--_ink));
+  }
+  .xmap .xm-intro {
+    max-width: 62ch;
+    font-size: var(--map-intro-size, 1.125em);
+    line-height: var(--map-intro-leading, 1.5);
+    text-wrap: pretty;
+    color: var(--map-intro, var(--_muted));
+  }
+
+  /* ---------- layout ---------- */
+  .xmap .xm-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1rem, 2.4vw, 2rem);
+    align-items: start;
+  }
+  @container xmap (min-width: 880px) {
+    .xmap .xm-body {
+      grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 1fr);
+    }
+    .xmap .xm-body > .xm-viewer {
+      position: sticky;
+      top: calc(var(--_sticky) + 1rem);
+    }
+  }
+
+  /* ---------- the viewer: toolbar, stage, key ---------- */
+  .xmap .xm-viewer {
+    --_focus: var(--map-viewer-focus, var(--map-focus, var(--_accent)));
+    position: relative;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    container: xm-viewer / inline-size;
+    background: var(--_stage);
+    color: var(--_ink);
+    border: var(--map-frame, 1.5px solid var(--_line));
+    border-radius: var(--_panel-radius);
+    box-shadow: var(--map-shadow, none);
+    overflow: hidden;
+  }
+  .xmap .xm-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.55rem 0.65rem 0.55rem 0.9rem;
+    border-bottom: 1.5px solid var(--_line);
+  }
+  .xmap .xm-crumbs {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.15rem 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.9375em;
+    line-height: 1.25;
+  }
+  .xmap .xm-crumbs li {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 0;
+  }
+  /* The current place keeps the most room; its ancestors shorten first. */
+  .xmap .xm-crumbs li:last-child {
+    flex-shrink: 0.35;
+  }
+  .xmap .xm-crumbs li:first-child:not(:last-child) {
+    flex-shrink: 0;
+  }
+  .xmap .xm-crumbs li + li::before {
+    content: '';
+    flex: none;
+    width: 0.9em;
+    height: 0.9em;
+    margin: 0 0.3em;
+    background: currentColor;
+    opacity: 0.55;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m6 3.5 4.5 4.5L6 12.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m6 3.5 4.5 4.5L6 12.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .xmap .xm-crumb {
+    min-width: 0;
+    padding: 0.3em 0.15em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 30ch;
+  }
+  .xmap .xm-crumb[aria-current] {
+    font-weight: 700;
+  }
+  .xmap button.xm-crumb {
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.2em;
+    color: var(--_muted);
+  }
+  .xmap button.xm-crumb:hover {
+    color: var(--_ink);
+  }
+  .xmap .xm-tools {
+    display: flex;
+    flex: none;
+    gap: 0.4rem;
+    margin-left: auto;
+  }
+  .xmap .xm-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    min-height: 40px;
+    padding: 0.35em 0.75em;
+    border: 1.5px solid var(--_line);
+    border-radius: var(--_radius);
+    background: var(--map-chip-bg, transparent);
+    color: var(--map-chip-ink, var(--_ink));
+    font-size: 0.875em;
+    font-weight: 600;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 160ms var(--_ease),
+      color 160ms var(--_ease),
+      border-color 160ms var(--_ease);
+  }
+  .xmap .xm-btn:hover:not([aria-disabled='true']) {
+    border-color: var(--_accent);
+    background: var(--_accent);
+    color: var(--_accent-ink);
+  }
+  .xmap .xm-btn[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .xmap .xm-btn--quiet {
+    min-height: 36px;
+  }
+  /* Narrow maps: the two tools keep their names for assistive tech and show only their icons. */
+  @container xmap (max-width: 520px) {
+    .xmap .xm-bar .xm-btn {
+      justify-content: center;
+      width: 40px;
+      padding: 0;
+    }
+    .xmap .xm-bar .xm-btn__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+  /* Below the root the breadcrumb needs the room: the full-screen button keeps its icon and name. */
+  @container xm-viewer (max-width: 900px) {
+    .xmap:not([data-level='root']) .xm-bar [data-xm-act='full'] {
+      justify-content: center;
+      width: 40px;
+      padding: 0;
+    }
+    .xmap:not([data-level='root']) .xm-bar [data-xm-act='full'] .xm-btn__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+  .xmap .xm-ico {
+    flex: none;
+    width: 1.15em;
+    height: 1.15em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .xmap .xm-ico--close,
+  .xmap.xmap[data-full] .xm-ico--open {
+    display: none;
+  }
+  .xmap.xmap[data-full] .xm-ico--close {
+    display: block;
+  }
+
+  .xmap .xm-stage {
+    position: relative;
+    container: xm-stage / inline-size;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: calc(100svh - var(--_sticky) - 9.5rem);
+    min-height: 18rem;
+    touch-action: manipulation;
+  }
+  .xmap .xm-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  /* circles */
+  .xmap .xm-c {
+    vector-effect: non-scaling-stroke;
+    transition:
+      stroke 180ms var(--_ease),
+      fill 220ms var(--_ease),
+      opacity 260ms var(--_ease);
+  }
+  .xmap .xm-c--ind {
+    fill: var(--_industry);
+    stroke: var(--_line);
+    stroke-width: 1.25px;
+  }
+  .xmap .xm-c--proj {
+    fill: var(--_project);
+    stroke: var(--_line);
+    stroke-width: 1.25px;
+  }
+  .xmap .xm-c--tech {
+    fill: color-mix(in srgb, var(--lc) 16%, var(--_project));
+    stroke: var(--lc);
+    stroke-width: calc(var(--leaf-r) * 0.13);
+    vector-effect: none;
+  }
+  .xmap .xm-g {
+    transition: opacity 280ms var(--_ease);
+  }
+
+  /* what a click would zoom into */
+  .xmap[data-level='root'] .xm-g--ind,
+  .xmap[data-level='industry'] .xm-g--ind.is-focus .xm-g--proj {
+    cursor: zoom-in;
+  }
+  .xmap:not([data-level='root']) .xm-svg {
+    cursor: zoom-out;
+  }
+  .xmap[data-level='industry'] .xm-g--ind.is-focus > .xm-c--ind,
+  .xmap[data-level='project'] .xm-g--proj.is-focus > .xm-c--proj {
+    cursor: default;
+  }
+  .xmap[data-level='project'] .xm-g--proj.is-focus .xm-c--tech {
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .xmap[data-level='root'] .xm-g--ind:hover > .xm-c--ind,
+    .xmap[data-level='industry'] .xm-g--ind.is-focus .xm-g--proj:hover > .xm-c--proj {
+      stroke: var(--_hover);
+      stroke-width: 2.5px;
+    }
+    .xmap[data-level='project'] .xm-g--proj.is-focus .xm-c--tech:hover {
+      fill: color-mix(in srgb, var(--lc) 30%, var(--_project));
+    }
+  }
+  /* Inner circles step back until their parent is in focus, so names read over them. */
+  .xmap[data-level='root'] .xm-c--proj,
+  .xmap[data-level='root'] .xm-c--tech {
+    opacity: var(--map-root-dim, 0.5);
+  }
+  .xmap[data-level='industry'] .xm-g--ind.is-focus .xm-c--tech {
+    opacity: 0.6;
+  }
+
+  /* labels: constant on-screen size, shown only where they are legible */
+  .xmap .xm-labels {
+    pointer-events: none;
+  }
+  .xmap .xm-lg {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 140ms ease-out,
+      visibility 0s linear 140ms;
+  }
+  .xmap .xm-lg.is-on {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 320ms var(--_ease) 260ms,
+      visibility 0s linear 0s;
+  }
+  .xmap .xm-t {
+    --fs: 13.5px;
+    --halo: 7px;
+    font-family: var(--_font);
+    font-size: calc(var(--fs) * var(--_ls) * var(--u));
+    font-weight: var(--map-label-weight, 700);
+    fill: var(--_label-ind);
+    stroke: var(--_halo, var(--_industry));
+    stroke-width: calc(var(--halo) * var(--u));
+    stroke-linejoin: round;
+    paint-order: stroke;
+    text-anchor: middle;
+    transition: opacity 260ms var(--_ease);
+  }
+  .xmap .xm-t--proj {
+    --fs: 13px;
+    --halo: 4px;
+    --_halo: var(--_project);
+    fill: var(--_label);
+  }
+  .xmap .xm-t__sub {
+    font-size: 0.82em;
+    font-weight: 500;
+    fill: var(--_muted);
+  }
+  .xmap .xm-t--tech {
+    --fs: 12.5px;
+    --halo: 3px;
+    --_halo: color-mix(in srgb, var(--lc, var(--_project)) 16%, var(--_project));
+    fill: var(--_label);
+  }
+  /* Label sizes and wraps per stage width (the wraps are computed for the same sizes in layout.ts). */
+  @container xm-stage (min-width: 560px) {
+    .xmap .xm-t { --fs: 15px; }
+    .xmap .xm-t--proj { --fs: 14px; }
+    .xmap .xm-t--tech { --fs: 14px; }
+    .xmap .xm-v-n { display: none; }
+  }
+  @container xm-stage (max-width: 559.98px) {
+    .xmap .xm-v-w { display: none; }
+  }
+
+  /* a selected technology: its projects and industries stay, the rest step back */
+  .xmap[data-sel] .xm-g--ind:not(.is-hit),
+  .xmap[data-sel] .xm-g--ind.is-hit .xm-g--proj:not(.is-hit),
+  .xmap[data-sel] .xm-t--ind:not(.is-hit),
+  .xmap[data-sel] .xm-t--proj:not(.is-hit) {
+    opacity: var(--_dim);
+  }
+  .xmap[data-sel] .xm-g--ind.is-hit > .xm-c--ind,
+  .xmap[data-sel] .xm-g--proj.is-hit > .xm-c--proj {
+    stroke: var(--map-hit, var(--_accent));
+    stroke-width: 2.5px;
+  }
+  .xmap .xm-c--tech.is-hit {
+    fill: var(--_accent);
+    stroke: var(--_accent);
+  }
+  .xmap .xm-t--tech.is-hit {
+    fill: var(--_accent-ink);
+    stroke: var(--_accent);
+  }
+
+  .xmap .xm-status {
+    position: absolute;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.8rem;
+    padding: 0.45rem 0.5rem 0.45rem 0.8rem;
+    background: var(--_bg);
+    color: var(--_ink);
+    border: 1.5px solid var(--_accent);
+    border-radius: var(--_panel-radius);
+    box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.45);
+    font-size: 0.9375em;
+    line-height: 1.3;
+  }
+  .xmap .xm-status[hidden] {
+    display: none;
+  }
+  .xmap .xm-status__line {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .xmap .xm-status .xm-btn {
+    flex: none;
+  }
+
+  .xmap .xm-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+    padding: 0.6rem 0.9rem 0.7rem;
+    border-top: 1.5px solid var(--_line);
+    font-size: 0.8125em;
+    line-height: 1.2;
+    color: var(--_muted);
+  }
+  .xmap .xm-key__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+  }
+  .xmap .xm-swatch {
+    flex: none;
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--lc) 16%, var(--_project));
+    box-shadow: inset 0 0 0 0.2em var(--lc);
+  }
+
+  /* ---------- side: detail panel and technology index ---------- */
+  .xmap .xm-side {
+    display: grid;
+    gap: clamp(1rem, 2.4vw, 2rem);
+    min-width: 0;
+  }
+  .xmap .xm-panel,
+  .xmap .xm-index {
+    padding: var(--map-panel-pad, clamp(1rem, 2vw, 1.5rem));
+    background: var(--_panel);
+    color: var(--_panel-ink);
+    border: var(--map-panel-frame, var(--map-frame, 1.5px solid var(--_line)));
+    border-radius: var(--_panel-radius);
+    box-shadow: var(--map-shadow, none);
+  }
+  .xmap .xm-hint {
+    margin-bottom: 1rem;
+    color: var(--_panel-muted);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .xmap .xm-picks {
+    display: grid;
+  }
+  .xmap .xm-pick {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.15rem 1rem;
+    width: 100%;
+    padding: 0.7rem 0.2rem;
+    border: 0;
+    border-top: 1px solid var(--_panel-line);
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      color 160ms var(--_ease),
+      opacity 220ms var(--_ease);
+  }
+  .xmap .xm-picks li:last-child .xm-pick {
+    border-bottom: 1px solid var(--_panel-line);
+  }
+  .xmap .xm-pick__name {
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: pretty;
+  }
+  .xmap .xm-pick__meta {
+    font-size: 0.875em;
+    color: var(--_panel-muted);
+    white-space: nowrap;
+  }
+  .xmap .xm-pick:hover .xm-pick__name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+  }
+  .xmap .xm-picks--proj .xm-pick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .xmap .xm-picks--proj .xm-pick__meta {
+    white-space: normal;
+  }
+  .xmap[data-sel] .xm-pick:not(.is-hit) {
+    opacity: 0.5;
+  }
+  .xmap .xm-pick.is-hit .xm-pick__name::after {
+    content: '';
+    display: inline-block;
+    width: 0.55em;
+    height: 0.55em;
+    margin-left: 0.45em;
+    border-radius: 50%;
+    background: var(--_accent);
+    vertical-align: 0.1em;
+  }
+
+  /* the tree is the real structure; the map shows one branch of it at a time */
+  .xmap .xm-tree,
+  .xmap .xm-ind,
+  .xmap .xm-ind__head,
+  .xmap .xm-picks--proj,
+  .xmap .xm-projs,
+  .xmap .xm-proj {
+    display: none;
+  }
+  .xmap[data-level='root'] .xm-tree {
+    display: none;
+  }
+  .xmap:not([data-level='root']) .xm-rootview {
+    display: none;
+  }
+  .xmap:not([data-level='root']) .xm-tree,
+  .xmap[data-level='industry'] .xm-ind.is-focus,
+  .xmap[data-level='industry'] .xm-ind.is-focus .xm-ind__head,
+  .xmap[data-level='industry'] .xm-ind.is-focus .xm-picks--proj,
+  .xmap[data-level='project'] .xm-ind.is-focus,
+  .xmap[data-level='project'] .xm-ind.is-focus .xm-projs,
+  .xmap[data-level='project'] .xm-proj.is-focus {
+    display: block;
+  }
+  .xmap[data-level='industry'] .xm-ind.is-focus .xm-picks--proj {
+    display: grid;
+  }
+
+  .xmap .xm-ind__name,
+  .xmap .xm-proj__name {
+    font-family: var(--_display);
+    font-size: 1.5em;
+    font-weight: 800;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  .xmap .xm-ind__blurb {
+    margin: 0.6rem 0 1.1rem;
+    color: var(--_panel-muted);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .xmap .xm-role {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5em;
+    margin-top: 0.55rem;
+  }
+  .xmap .xm-role dt {
+    color: var(--_panel-muted);
+  }
+  .xmap .xm-role dt::after {
+    content: ':';
+  }
+  .xmap .xm-role dd {
+    font-weight: 700;
+  }
+  .xmap .xm-sub {
+    margin: 1.3rem 0 0.55rem;
+    font-size: 0.8125em;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--_panel-muted);
+  }
+  .xmap .xm-built {
+    display: grid;
+    gap: 0.45rem;
+  }
+  .xmap .xm-built li {
+    position: relative;
+    padding-left: 1.1em;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .xmap .xm-built li::before {
+    content: '';
+    position: absolute;
+    left: 0.15em;
+    top: 0.6em;
+    width: 0.4em;
+    height: 0.4em;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
+  }
+  .xmap .xm-stack {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .xmap .xm-layer {
+    display: grid;
+    grid-template-columns: 8.5em minmax(0, 1fr);
+    align-items: start;
+    gap: 0.25rem 0.75rem;
+  }
+  .xmap .xm-layer__name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    padding-top: 0.45em;
+    font-size: 0.875em;
+    color: var(--_panel-muted);
+  }
+
+  .xmap .xm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .xmap .xm-chip {
+    min-height: 34px;
+    padding: 0.3em 0.7em;
+    border: 1.5px solid color-mix(in srgb, var(--lc) 70%, var(--_panel));
+    border-radius: var(--_radius);
+    background: color-mix(in srgb, var(--lc) 9%, var(--_panel));
+    color: var(--_panel-ink);
+    font-size: 0.875em;
+    font-weight: 600;
+    line-height: 1.15;
+    cursor: pointer;
+    transition:
+      background-color 160ms var(--_ease),
+      color 160ms var(--_ease),
+      border-color 160ms var(--_ease);
+  }
+  .xmap .xm-chip:hover {
+    border-color: var(--lc);
+    background: color-mix(in srgb, var(--lc) 20%, var(--_panel));
+  }
+  .xmap .xm-chip[aria-pressed='true'] {
+    border-color: var(--_accent);
+    background: var(--_accent);
+    color: var(--_accent-ink);
+  }
+
+  .xmap .xm-index__title {
+    font-family: var(--_display);
+    font-size: 1.25em;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .xmap .xm-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.9rem 0 1rem;
+  }
+  .xmap .xm-search__ico {
+    position: absolute;
+    left: 0.7em;
+    color: var(--_panel-muted);
+    pointer-events: none;
+  }
+  .xmap .xm-search__input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.45em 0.8em 0.45em 2.3em;
+    border: 1.5px solid var(--_panel-line);
+    border-radius: var(--_radius);
+    background: var(--_panel);
+    color: var(--_panel-ink);
+    font: inherit;
+    font-size: max(16px, 1em);
+    caret-color: var(--_accent);
+  }
+  .xmap .xm-search__input::placeholder {
+    color: var(--_panel-muted);
+    opacity: 1;
+  }
+  .xmap .xm-search__input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  .xmap .xm-search__input:focus-visible {
+    outline-offset: 0;
+    border-color: var(--_focus);
+  }
+  .xmap .xm-none {
+    margin-bottom: 0.8rem;
+    color: var(--_panel-muted);
+  }
+  .xmap .xm-groups {
+    display: grid;
+    gap: 1rem;
+  }
+  .xmap .xm-group[hidden],
+  .xmap .xm-groups li[hidden] {
+    display: none;
+  }
+  .xmap .xm-group__name {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    margin-bottom: 0.45rem;
+    font-size: 0.875em;
+    font-weight: 700;
+    color: var(--_panel-muted);
+  }
+
+  /* ---------- full screen (Fullscreen API, or a fixed layer where it is missing) ---------- */
+  .xmap.xmap[data-full] {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    padding: clamp(0.75rem, 2vw, 1.5rem);
+    overflow: hidden;
+    background: var(--map-full-bg, var(--_bg));
+  }
+  .xmap.xmap[data-full] .xm-wrap {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+  }
+  .xmap.xmap[data-full] .xm-head {
+    margin-bottom: 0.75rem;
+  }
+  .xmap.xmap[data-full] .xm-title {
+    max-width: none;
+    font-size: clamp(1.375rem, 1rem + 1.4vw, 2.125rem);
+  }
+  .xmap.xmap[data-full] .xm-intro {
+    display: none;
+  }
+  .xmap.xmap[data-full] .xm-body {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+  .xmap.xmap[data-full] .xm-viewer {
+    position: static;
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .xmap.xmap[data-full] .xm-stage {
+    aspect-ratio: auto;
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+  }
+  .xmap.xmap[data-full] .xm-side {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    align-content: start;
+  }
+  @container xmap (min-width: 880px) {
+    .xmap.xmap[data-full] .xm-body {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem);
+    }
+  }
+  html.xm-lock,
+  html.xm-lock body {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .xmap .xm-lg,
+    .xmap .xm-lg.is-on {
+      transition: none;
+    }
+  }
+  @media print {
+    .xmap .xm-viewer,
+    .xmap .xm-search,
+    .xmap .xm-rootview {
+      display: none;
+    }
+  }
+</style>

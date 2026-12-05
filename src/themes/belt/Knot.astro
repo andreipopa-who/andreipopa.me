@@ -1,0 +1,88 @@
+---
+/**
+ * The knot that ties the belt where Andrei is now (green), with its two tails.
+ * `across`: the belt runs left to right and the tails hang below it (first viewport).
+ * `along`: the belt runs top to bottom and the tails fan out below the knot (story).
+ * Both carry the solid belt in on one side and the dashed "not yet" belt out on the other.
+ * Colours come from the rank custom properties set by the parent (--rk, --rk-shade).
+ */
+interface Props {
+  orientation?: 'across' | 'along';
+  /** Draw the belt running in and out of the knot (off for a knot drawn on its own). */
+  bands?: boolean;
+  /** Position when nested inside another SVG drawing. */
+  x?: number;
+  y?: number;
+  class?: string;
+}
+const { orientation = 'across', bands = true, x, y, class: className } = Astro.props;
+
+/** Belt thickness in the drawing. */
+const T = 46;
+
+type Pt = [number, number];
+const f = (n: number) => Number(n.toFixed(1));
+const pts = (list: Pt[]) => list.map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
+
+/** One tail: a straight strip from (sx, sy), `angle` degrees off straight down (positive = towards +x). */
+function tail(sx: number, sy: number, angle: number, len: number, w: number) {
+  const a = (angle * Math.PI) / 180;
+  const d: Pt = [Math.sin(a), Math.cos(a)];
+  const p: Pt = [Math.cos(a), -Math.sin(a)];
+  const h = w / 2;
+  const at = (t: number, o: number): Pt => [sx + d[0] * t + p[0] * o, sy + d[1] * t + p[1] * o];
+  return {
+    shape: pts([at(0, -h), at(0, h), at(len, h), at(len, -h)]),
+    stitches: [-0.62, -0.21, 0.21, 0.62].map((k) => [at(4, h * k), at(len - 9, h * k)] as [Pt, Pt]),
+    end: [at(len - 7, -h * 0.82), at(len - 7, h * 0.82)] as [Pt, Pt],
+  };
+}
+
+const across = orientation === 'across';
+const tails = across
+  ? [tail(-6, 34, -15, 96, 32), tail(6, 34, 24, 86, 32)]
+  : [tail(T / 2 - 5, 14, -24, 92, 30), tail(T / 2 + 5, 14, 20, 84, 30)];
+
+const view = across ? { x: -64, y: -14, w: 128, h: 164 } : { x: -48, y: -64, w: 142, h: 184 };
+// The body is drawn for the `across` belt (centre 0, T/2) and turned for `along` (centre T/2, 0).
+const bodyTransform = across ? undefined : `translate(${T / 2} 0) rotate(90) translate(0 ${-T / 2})`;
+---
+<svg
+  class:list={['knot', `knot--${orientation}`, className]}
+  viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+  width={view.w}
+  height={view.h}
+  x={x}
+  y={y}
+  aria-hidden="true"
+  focusable="false"
+>
+  {bands && across && (
+    <g>
+      <path class="knot__dash" d={`M20 1H64M20 ${T - 1}H64`} />
+    </g>
+  )}
+  {bands && !across && (
+    <g>
+      <path class="knot__dash" d={`M1 20V120M${T - 1} 20V120`} />
+    </g>
+  )}
+
+  {tails.map((t, i) => (
+    <g class:list={['knot__tail', i === 1 && 'knot__tail--shade']}>
+      <polygon points={t.shape} />
+      {t.stitches.map(([a, b]) => <line class="knot__stitch" x1={f(a[0])} y1={f(a[1])} x2={f(b[0])} y2={f(b[1])} />)}
+      <line class="knot__stitch" x1={f(t.end[0][0])} y1={f(t.end[0][1])} x2={f(t.end[1][0])} y2={f(t.end[1][1])} />
+    </g>
+  ))}
+
+  <g class="knot__body" transform={bodyTransform}>
+    <rect class="knot__loop" x="-25" y="-11" width="50" height="68" rx="6" />
+    {[-15, -5, 5, 15].map((x) => <line class="knot__stitch" x1={x} y1="-8" x2={x} y2="54" />)}
+    <polygon class="knot__strap" points="-29,7 29,0 29,31 -29,38" />
+    {[0.26, 0.5, 0.74].map((k) => (
+      <line class="knot__stitch" x1="-26" y1={f(7 + 31 * k)} x2="26" y2={f(0.4 + 31 * k)} />
+    ))}
+    <path class="knot__fold" d="M-29 7 29 0M-29 38 29 31" />
+  </g>
+</svg>

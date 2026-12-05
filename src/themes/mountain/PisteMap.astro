@@ -1,0 +1,574 @@
+---
+/**
+ * The piste map. One ordered list of stops (the chapters, then the summit)
+ * renders two ways:
+ * - from 760px: labels placed over a drawn mountain, in viewBox units, so the
+ *   drawing and its labels scale together and never collide;
+ * - below 760px: a vertical trail, base at the bottom, summit at the top,
+ *   each run or lift a segment of one continuous piste.
+ * Every label links to its chapter card further down.
+ */
+import type { Story } from '../../content/types';
+import type { MountainCopy } from './copy';
+import Grade from './Grade.astro';
+import Icon from './Icon.astro';
+import { MAP, SUMMIT, TREES, COLOUR, VIEW, gradeOf, treePath, pylonPath, pointAt, type Geo } from './geometry';
+
+interface Props {
+  story: Story;
+  c: MountainCopy;
+}
+const { story, c } = Astro.props;
+
+const stops = story.chapters
+  .map((ch) => ({ ch, grade: gradeOf(ch.id), geo: MAP[ch.id] as Geo | undefined }))
+  .filter((s): s is typeof s & { geo: Geo } => Boolean(s.geo));
+const runs = stops.flatMap((s) => (s.geo.kind === 'run' ? [{ id: s.ch.id, strokes: s.geo.strokes }] : []));
+const lifts = stops.flatMap((s) =>
+  s.geo.kind === 'lift' ? [{ id: s.ch.id, from: s.geo.from, to: s.geo.to, current: Boolean(s.ch.current) }] : [],
+);
+const current = stops.find((s) => s.ch.current);
+const here = current?.geo.here;
+const trees = TREES.map(([x, y, s]) => treePath(x, y, s)).join('');
+const [sx, sy] = SUMMIT.peak;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** The authored moment: the cabin you are in rides up from the base station. */
+const ride = current && current.geo.kind === 'lift' ? { at: current.geo.here, from: current.geo.from } : undefined;
+
+const pos = (l: { x: number; y: number; w: number }, extra = '') => `--x:${l.x};--y:${l.y};--w:${l.w};${extra}`;
+const runPaths = ['M32 0C10 34 54 66 32 100', 'M32 0C54 34 10 66 32 100'];
+---
+<figure class="map" aria-label={c.mapLabel}>
+  <div class="map__canvas">
+    <svg
+      class="map__art"
+      viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
+      overflow="visible"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <!-- far range, running left under the headline column -->
+      <path
+        class="art-far"
+        d="M-820 560L-700 500L-600 532L-470 440L-360 496L-240 420L-120 474L-40 404L20 330L110 258L190 305L300 190L400 271L470 237L540 266L640 170L705 150L770 81L900 200L985 158L1060 226L1140 196L1320 290V1400H-820Z"
+      />
+      <path
+        class="art-far-shade"
+        d="M300 190L400 271L332 300ZM985 158L1060 226L1002 252ZM640 170L705 150L676 232ZM-240 420L-120 474L-196 494ZM-470 440L-360 496L-436 512ZM110 258L190 305L132 322ZM1140 196L1320 290L1180 300Z"
+      />
+      <path class="art-tip" d="M300 190L316 222L305 218L297 227L286 214ZM985 158L999 186L989 183L979 191L972 178ZM110 258L122 281L104 277ZM-240 420L-228 442L-246 440Z" />
+
+      <!-- the mountain -->
+      <path
+        class="art-snow"
+        d="M-820 800C-620 772-400 760-220 736C-120 722-40 690 0 650C60 588 120 497 180 463L267 421C330 373 420 328 480 296L580 272C640 215 705 136 770 81C820 124 900 192 960 260C1010 316 1060 339 1100 362L1320 440V1400H-820Z"
+      />
+      <path class="art-shade-l" d="M267 421C250 480 220 540 180 590C140 640 80 680 0 712V650C60 588 120 497 180 463Z" />
+      <path
+        class="art-shade"
+        d="M770 81C790 226 830 373 900 531C950 644 1000 768 1030 860L1044 1000H1320V440L1100 362C1060 339 1010 316 960 260C900 192 820 124 770 81Z"
+      />
+      <path
+        class="art-hachure"
+        d="M800 166q10 34 26 60M838 212q12 36 30 66M884 262q12 36 30 64M924 308q12 34 28 62M812 336q10 40 24 72M858 424q12 40 30 74M968 452q10 36 26 64M908 604q12 40 28 74M992 646q8 36 20 66M1100 420q10 36 22 64M1150 520q10 36 22 64M480 300q-6 20-18 34M420 330q-6 20-18 34M200 470q-8 22-22 36"
+      />
+      <path class="art-valley" d="M-820 774C-420 758 -40 780 360 768C700 760 1000 782 1320 762V1400H-820Z" />
+      <path class="art-rock" d="M770 81L788 118L779 115L772 129L762 112L754 117ZM705 150L717 173L705 169ZM1040 330L1052 352L1040 349Z" />
+      <path class="art-trees" d={trees} />
+      <path class="art-huts" d="M508 758h14v8h-14ZM848 758h14v8h-14ZM560 760h12v6h-12Z" />
+      <path class="art-roofs" d="M506 758l9-7 9 7ZM846 758l9-7 9 7ZM558 760l8-6 8 6Z" />
+
+      <!-- runs: white casing first, then the graded lines -->
+      <g class="art-casings">
+        {runs.flatMap((r) => r.strokes.map((s) => <path d={s.d} />))}
+      </g>
+      {runs.map((r) => (
+        <g class="art-run" data-id={r.id}>
+          {r.strokes.map((s) => (
+            <path d={s.d} stroke={COLOUR[s.colour]} />
+          ))}
+        </g>
+      ))}
+
+      <!-- lifts: cable, pylons, stations, cabins -->
+      {lifts.map((l) => {
+        const cabins = l.current ? [0.84] : [0.3, 0.66];
+        return (
+          <g class="art-lift" data-id={l.id}>
+            <line class="art-cable" x1={l.from[0]} y1={l.from[1]} x2={l.to[0]} y2={l.to[1]} />
+            <path class="art-pylon" d={pylonPath(l.from, l.to, [0.14, 0.32, 0.68, 0.9])} />
+            {cabins.map((t) => {
+              const [x, y] = pointAt(l.from, l.to, t);
+              return (
+                <g class="art-cab">
+                  <path d={`M${x} ${y}v8`} />
+                  <rect x={r1(x - 6)} y={r1(y + 8)} width="12" height="10" rx="2" />
+                </g>
+              );
+            })}
+            <rect class="art-station" x={l.from[0] - 14} y={l.from[1] - 9} width="28" height="17" rx="2" />
+            <rect class="art-station" x={l.to[0] - 14} y={l.to[1] - 9} width="28" height="17" rx="2" />
+          </g>
+        );
+      })}
+
+      <!-- summit flag -->
+      <path class="art-pole" d={`M${sx} ${sy + 1}V${sy - 40}`} />
+      <path class="art-flag" d={`M${sx + 1} ${sy - 39}l26 8-26 8Z`} />
+
+      {ride && (
+        <g
+          class="art-cab art-cab--ride"
+          style={`--dx:${r1(ride.from[0] - ride.at[0])}px;--dy:${r1(ride.from[1] - ride.at[1] - 10)}px`}
+        >
+          <path d={`M${ride.at[0]} ${ride.at[1]}v9`} />
+          <rect x={r1(ride.at[0] - 8)} y={r1(ride.at[1] + 9)} width="16" height="13" rx="2.5" />
+          <rect class="art-cab__win" x={r1(ride.at[0] - 5)} y={r1(ride.at[1] + 12)} width="10" height="4" rx="1" />
+        </g>
+      )}
+      {here && (
+        <g class="art-pin" transform={`translate(${r1(here[0] - 18)} ${r1(here[1] - 36)}) scale(1.5)`}>
+          <path d="M12 23.2c-.6-1.6-2.4-4.3-4.3-6.6C5.9 14.4 4.4 12.6 4.4 9.6a7.6 7.6 0 0 1 15.2 0c0 3-1.5 4.8-3.3 7-1.9 2.3-3.7 5-4.3 6.6Z" />
+          <circle cx="12" cy="9.6" r="2.8" />
+        </g>
+      )}
+    </svg>
+
+    <ol class="trail">
+      <li class="stop stop--base" aria-hidden="true">
+        <svg class="stop__valley" viewBox="0 0 200 60" focusable="false">
+          <path class="art-trees" d={[treePath(14, 50, 0.8), treePath(28, 46, 1), treePath(86, 52, 0.85), treePath(102, 46, 1.05), treePath(120, 52, 0.8), treePath(170, 50, 0.9), treePath(186, 46, 1)].join('')} />
+          <path class="art-huts" d="M44 40h16v12H44Z" />
+          <path class="art-roofs" d="M41 40l11-9 11 9Z" />
+        </svg>
+      </li>
+      {stops.map(({ ch, grade, geo }, i) => (
+        <li
+          class:list={['stop', `stop--${geo.kind}`, { 'stop--end': geo.label.end, 'stop--now': ch.current }]}
+          data-grade={grade}
+          data-id={ch.id}
+          style={pos(geo.label, `--px:${r1(geo.here[0] + 22)};--py:${r1(geo.here[1] - 52)}`)}
+        >
+          <a class="stop__link" href={`#ch-${ch.id}`}>
+            <span class="stop__seg" aria-hidden="true">
+              <svg viewBox="0 0 64 100" preserveAspectRatio="none" focusable="false">
+                {grade === 'redblack' && (
+                  <defs>
+                    <linearGradient id={`mtn-rb-${ch.id}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0.3" stop-color={COLOUR.red} />
+                      <stop offset="0.7" stop-color={COLOUR.black} />
+                    </linearGradient>
+                  </defs>
+                )}
+                {geo.kind === 'lift' ? (
+                  <>
+                    <path class="seg-snow" d="M32 0V100" />
+                    <path class="seg-cable" d="M32 0V100" />
+                  </>
+                ) : (
+                  <>
+                    <path class="seg-snow" d={runPaths[i % 2]} />
+                    <path
+                      class="seg-run"
+                      d={runPaths[i % 2]}
+                      stroke={grade === 'redblack' ? `url(#mtn-rb-${ch.id})` : COLOUR[grade as 'green' | 'blue' | 'red' | 'black']}
+                    />
+                  </>
+                )}
+              </svg>
+            </span>
+            <span class="stop__plate"><Grade grade={grade} /></span>
+            <span class="stop__text">
+              <span class="stop__name">{ch.short}</span>
+              <span class="stop__meta">
+                {geo.kind === 'lift' ? `${c.lift} · ${ch.period}` : ch.period}
+                {geo.kind === 'run' && <span class="visually-hidden">, {c.grade[grade]}</span>}
+              </span>
+              {ch.current && (
+                <span class="stop__here">
+                  <Icon name="pin" />
+                  {c.here}
+                </span>
+              )}
+            </span>
+          </a>
+        </li>
+      ))}
+      <li class="stop stop--summit" style={pos(SUMMIT.label)}>
+        <a class="stop__link" href="#people">
+          <span class="stop__seg stop__seg--peak" aria-hidden="true">
+            <svg viewBox="0 0 120 110" focusable="false">
+              <path class="art-snow" d="M0 110 60 18 120 110Z" />
+              <path class="art-shade" d="M60 18 120 110H80Z" />
+              <path class="art-rock" d="M60 18l9 17-5-1-4 7-5-8-4 2Z" />
+              <path class="art-pole" d="M60 19V-6" />
+              <path class="art-flag" d="M61-5l18 6-18 6Z" />
+              <path class="seg-snow" d="M60 110V96" />
+            </svg>
+          </span>
+          <span class="stop__plate"><Icon name="rings" /></span>
+          <span class="stop__text">
+            <span class="stop__name">{c.summit} · {c.summitLine}</span>
+          </span>
+        </a>
+      </li>
+    </ol>
+  </div>
+</figure>
+
+<style>
+  .map {
+    position: relative;
+    margin: 0;
+  }
+  .map__canvas {
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 1100 / 1000;
+  }
+  .map__art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    overflow: visible;
+  }
+
+  /* drawing */
+  .art-far { fill: #e4eef8; }
+  .art-far-shade { fill: #d0e0f0; }
+  .art-tip { fill: #8597ad; }
+  .art-snow { fill: #ffffff; }
+  .art-shade { fill: #d6e5f3; }
+  .art-shade-l { fill: #eef4fa; }
+  .art-valley { fill: #ffffff; }
+  .art-hachure { fill: none; stroke: #b9cfe4; stroke-width: 2; stroke-linecap: round; }
+  .art-rock { fill: #6d7f93; }
+  .art-trees { fill: #2f5d4a; }
+  .art-huts { fill: #14202d; }
+  .art-roofs { fill: #e0262b; }
+  .art-casings path {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 17;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .art-run path {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .art-run,
+  .art-lift {
+    transition: opacity 0.25s ease-out;
+  }
+  .art-cable { stroke: #14202d; stroke-width: 2.6; }
+  .art-pylon { stroke: #14202d; stroke-width: 3; stroke-linecap: round; }
+  .art-station { fill: #14202d; stroke: #ffffff; stroke-width: 2; }
+  .art-cab path { stroke: #14202d; stroke-width: 2; }
+  .art-cab rect { fill: #14202d; }
+  .art-cab .art-cab__win { fill: #f6d21c; }
+  .art-pole { stroke: #14202d; stroke-width: 2.6; stroke-linecap: round; }
+  .art-flag { fill: #f6d21c; stroke: #14202d; stroke-width: 1.6; stroke-linejoin: round; }
+  .art-pin path { fill: #f6d21c; stroke: #14202d; stroke-width: 1.6; stroke-linejoin: round; }
+  .art-pin circle { fill: #14202d; }
+
+  .art-cab--ride {
+    animation: mtn-ride 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.35s backwards;
+  }
+  @keyframes mtn-ride {
+    from {
+      transform: translate(var(--dx), var(--dy));
+    }
+  }
+
+  /* hovering a label lifts its line out of the map */
+  .map__canvas:has(.stop__link:is(:hover, :focus-visible)) :is(.art-run, .art-lift) {
+    opacity: 0.28;
+  }
+  .map__canvas:has(.stop[data-id='kid'] .stop__link:is(:hover, :focus-visible)) [data-id='kid'],
+  .map__canvas:has(.stop[data-id='freelance'] .stop__link:is(:hover, :focus-visible)) [data-id='freelance'],
+  .map__canvas:has(.stop[data-id='fiansystem'] .stop__link:is(:hover, :focus-visible)) [data-id='fiansystem'],
+  .map__canvas:has(.stop[data-id='squad4'] .stop__link:is(:hover, :focus-visible)) [data-id='squad4'],
+  .map__canvas:has(.stop[data-id='platforms'] .stop__link:is(:hover, :focus-visible)) [data-id='platforms'],
+  .map__canvas:has(.stop[data-id='snyk'] .stop__link:is(:hover, :focus-visible)) [data-id='snyk'],
+  .map__canvas:has(.stop[data-id='allin'] .stop__link:is(:hover, :focus-visible)) [data-id='allin'] {
+    opacity: 1;
+  }
+
+  /* labels, placed in viewBox units */
+  .trail {
+    --u: calc(100cqw / 1100);
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stop {
+    --c: #14202d;
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(var(--w) * var(--u));
+  }
+  .stop[data-grade='green'] { --c: #146a33; }
+  .stop[data-grade='blue'] { --c: #1a56bd; }
+  .stop[data-grade='red'],
+  .stop[data-grade='redblack'] { --c: #c0141a; }
+  .stop[data-grade='black'] { --c: #121212; }
+  .stop--base,
+  .stop__seg {
+    display: none;
+  }
+  .stop__link {
+    display: flex;
+    align-items: flex-start;
+    gap: max(6px, calc(8 * var(--u)));
+    color: inherit;
+    text-decoration: none;
+    border-radius: 3px;
+  }
+  .stop--end .stop__link {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .stop__plate {
+    flex: none;
+    display: block;
+    width: max(15px, calc(24 * var(--u)));
+    height: max(15px, calc(24 * var(--u)));
+    margin-top: calc(1 * var(--u));
+  }
+  .stop__plate :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .stop__text {
+    display: block;
+    min-width: 0;
+  }
+  .stop__name {
+    display: block;
+    font-family: var(--m-display);
+    font-weight: 800;
+    font-size: max(15px, calc(25 * var(--u)));
+    line-height: 1.02;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-wrap: balance;
+    color: var(--c);
+    text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 8px #fff;
+  }
+  .stop__meta {
+    display: block;
+    margin-top: max(3px, calc(5 * var(--u)));
+    font-family: var(--m-text);
+    font-weight: 600;
+    font-size: max(12px, calc(17 * var(--u)));
+    line-height: 1.2;
+    color: #14202d;
+    text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 8px #fff;
+  }
+  .stop__link:hover .stop__name {
+    text-decoration: underline;
+    text-decoration-thickness: 0.09em;
+    text-underline-offset: 0.14em;
+  }
+  .stop__link:focus-visible {
+    outline: 3px solid #14202d;
+    outline-offset: 4px;
+  }
+  .stop__here {
+    position: absolute;
+    left: calc((var(--px) - var(--x)) * var(--u));
+    top: calc((var(--py) - var(--y)) * var(--u));
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.42em 0.66em 0.36em;
+    border-radius: 3px;
+    background: #14202d;
+    color: #f6d21c;
+    font-family: var(--m-display);
+    font-weight: 800;
+    font-size: max(12px, calc(17 * var(--u)));
+    line-height: 1;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-shadow: none;
+    box-shadow: 0 6px 14px rgba(20, 32, 45, 0.28);
+  }
+  .stop__here :global(.icon) {
+    display: none;
+  }
+  .stop--summit .stop__name {
+    font-weight: 900;
+    font-size: max(16px, calc(27 * var(--u)));
+  }
+
+  /* phones: the map becomes one vertical trail, base at the bottom */
+  @media (max-width: 759.98px) {
+    .map {
+      margin-inline: calc(-1 * var(--m-pad));
+      padding: 2.25rem var(--m-pad) 0;
+      background: linear-gradient(180deg, #a9cfef 0%, #cfe3f5 34%, #e6f0f9 70%, #f4f8fc 100%);
+    }
+    .map__canvas {
+      aspect-ratio: auto;
+      container-type: normal;
+    }
+    .map__art {
+      display: none;
+    }
+    .trail {
+      position: relative;
+      inset: auto;
+      display: flex;
+      flex-direction: column-reverse;
+    }
+    .stop {
+      position: relative;
+      left: auto;
+      top: auto;
+      width: auto;
+    }
+    .stop--base {
+      display: block;
+      height: 3.75rem;
+    }
+    .stop__valley {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 12.5rem;
+      height: 3.75rem;
+      max-width: none;
+    }
+    .stop__seg {
+      display: block;
+      position: absolute;
+      left: 1.25rem;
+      top: 0;
+      bottom: 0;
+      width: 4rem;
+    }
+    .stop__seg svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .seg-snow {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 34px;
+      vector-effect: non-scaling-stroke;
+    }
+    .seg-run {
+      fill: none;
+      stroke-width: 6px;
+      stroke-linecap: butt;
+      vector-effect: non-scaling-stroke;
+    }
+    .seg-cable {
+      fill: none;
+      stroke: #14202d;
+      stroke-width: 2.5px;
+      vector-effect: non-scaling-stroke;
+    }
+    .stop--lift .stop__seg::before,
+    .stop--lift .stop__seg::after {
+      content: '';
+      position: absolute;
+      left: calc(50% - 8px);
+      width: 16px;
+      height: 3px;
+      border-radius: 2px;
+      background: #14202d;
+      top: 16%;
+    }
+    .stop--lift .stop__seg::after {
+      top: auto;
+      bottom: 16%;
+    }
+    .stop__seg--peak {
+      left: -0.5rem;
+      width: 7.5rem;
+    }
+    .stop__seg--peak svg {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 6.4rem;
+      width: 7.5rem;
+    }
+    .stop__link,
+    .stop--end .stop__link {
+      flex-direction: row;
+      align-items: center;
+      gap: 0;
+      min-height: 5.5rem;
+      padding: 0.9rem 0 0.9rem 6.25rem;
+      text-align: left;
+    }
+    .stop__plate {
+      position: absolute;
+      left: 3.25rem;
+      top: 50%;
+      width: 2.125rem;
+      height: 2.125rem;
+      margin: 0;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 2px 3px rgba(20, 32, 45, 0.25));
+    }
+    .stop__name,
+    .stop--summit .stop__name {
+      font-size: 1.3rem;
+      line-height: 1.02;
+      text-shadow: none;
+    }
+    .stop__meta {
+      margin-top: 0.3rem;
+      font-size: 0.875rem;
+      text-shadow: none;
+    }
+    .stop__here {
+      position: static;
+      margin-top: 0.6rem;
+      font-size: 0.9rem;
+    }
+    .stop__here :global(.icon) {
+      display: block;
+      width: 1.15em;
+      height: 1.15em;
+      margin: -0.2em 0;
+    }
+    .stop--summit .stop__link {
+      min-height: 7.25rem;
+      padding-top: 2.75rem;
+      padding-bottom: 0.5rem;
+    }
+    .stop--summit .stop__plate {
+      top: auto;
+      bottom: 0.2rem;
+      left: auto;
+      right: auto;
+      position: static;
+      transform: none;
+      flex: none;
+      margin-right: 0.6rem;
+      filter: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .art-cab--ride {
+      animation: none;
+    }
+  }
+</style>

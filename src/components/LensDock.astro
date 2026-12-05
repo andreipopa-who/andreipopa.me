@@ -1,0 +1,360 @@
+---
+/**
+ * The lens dock: one switcher, same shape and place in every lens.
+ * It persists across lens changes (transition:persist, keyed by language so the
+ * hrefs and labels follow the language), so only its indicator slides and its
+ * skin changes while the page morphs behind it.
+ *
+ * Themes skin it with custom properties on html[data-lens="<lens>"]:
+ * --dock-bg, --dock-fg, --dock-muted, --dock-accent, --dock-accent-fg,
+ * --dock-border, --dock-radius, --dock-font, --dock-shadow.
+ */
+import type { Story } from '../content/types';
+import { LENSES, lensPath, type LensId } from '../lenses';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+}
+const { story, lens } = Astro.props;
+---
+<nav
+  class="lens-dock"
+  aria-label={story.lensSwitch.label}
+  data-lens-dock
+  transition:persist={`lens-dock-${story.lang}`}
+>
+  <p class="lens-dock__caption">
+    <span class="lens-dock__label">{story.lensSwitch.label}</span>
+    <span class="lens-dock__current" aria-hidden="true">{story.lenses[lens]}</span>
+  </p>
+  <ul class="lens-dock__list">
+    <li class="lens-dock__indicator" aria-hidden="true"></li>
+    {LENSES.map((id, i) => (
+      <li class="lens-dock__item">
+        <a
+          class="lens-dock__link"
+          href={lensPath(story.lang, id)}
+          data-lens={id}
+          data-astro-prefetch="viewport"
+          aria-keyshortcuts={String(i + 1)}
+          aria-current={id === lens ? 'page' : undefined}
+        >
+          <svg class="lens-dock__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {id === 'belt' && (
+              <g>
+                <path d="M2 8.5h7.5M14.5 8.5H22M2 12.5h7.5M14.5 12.5H22" />
+                <rect x="9.5" y="6.5" width="5" height="8" rx="1" />
+                <path d="M10.2 14.5 5.8 19.6l2.3 1.6 3.9-4.6M13.8 14.5l4.4 5.1-2.3 1.6-3.9-4.6" />
+              </g>
+            )}
+            {id === 'topo' && (
+              <g>
+              <g transform="rotate(-24 12 12)">
+                <path d="M17.5 10V8.6A4.6 4.6 0 0 0 12.9 4H9.6A4.6 4.6 0 0 0 5 8.6v6.8A4.6 4.6 0 0 0 9.6 20h3.3a4.6 4.6 0 0 0 4.6-4.6V15" />
+                <path d="m17.5 10-2.6 5" />
+              </g>
+              </g>
+            )}
+            {id === 'program' && (
+              <g>
+                <rect x="3" y="4.5" width="18" height="15" rx="1.5" />
+                <path d="M3 8.5h18M7 12l2.6 2.2L7 16.4M12.5 16.4h4.5" />
+              </g>
+            )}
+            {id === 'record' && (
+              <g>
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="2.6" />
+                <path d="M12 6a6 6 0 0 1 6 6M12 18a6 6 0 0 1-6-6" />
+              </g>
+            )}
+            {id === 'mountain' && (
+              <g>
+                <path d="M2.5 19.5 9.2 7.8l3.6 6.1 2.4-3.9 6.3 9.5Z" />
+                <path d="m7.3 11.1 1.9 1.4 1.7-1.5" />
+              </g>
+            )}
+          </svg>
+          <span class="lens-dock__name">{story.lenses[id]}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+
+  const SEEN = 'lens-dock-seen';
+
+  function sync() {
+    const lens = document.documentElement.dataset.lens;
+    const dock = document.querySelector<HTMLElement>('[data-lens-dock]');
+    if (!dock || !lens) return;
+    dock.querySelectorAll<HTMLAnchorElement>('.lens-dock__link').forEach((a) => {
+      if (a.dataset.lens === lens) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    const name = dock.querySelector(`.lens-dock__link[data-lens="${lens}"] .lens-dock__name`);
+    const current = dock.querySelector('.lens-dock__current');
+    if (name && current) current.textContent = name.textContent;
+  }
+
+  function hintOnce() {
+    const dock = document.querySelector<HTMLElement>('[data-lens-dock]');
+    if (!dock) return;
+    let seen = false;
+    try {
+      seen = localStorage.getItem(SEEN) === '1';
+    } catch {}
+    if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    window.setTimeout(() => {
+      dock.classList.add('is-hinting');
+      dock.addEventListener('animationend', () => dock.classList.remove('is-hinting'), { once: true });
+      try {
+        localStorage.setItem(SEEN, '1');
+      } catch {}
+    }, 4000);
+  }
+
+  // Number keys 1-5 switch lenses (the site has no text inputs; still, never steal typing).
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const link = document.querySelector<HTMLAnchorElement>(`[data-lens-dock] [aria-keyshortcuts="${e.key}"]`);
+    if (!link || link.getAttribute('aria-current') === 'page') return;
+    e.preventDefault();
+    navigate(link.href);
+  });
+
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement | null)?.closest?.('.lens-dock__link')) {
+      try {
+        localStorage.setItem(SEEN, '1');
+      } catch {}
+    }
+  });
+
+  document.addEventListener('astro:page-load', sync);
+  hintOnce();
+</script>
+
+<style is:global>
+  .lens-dock {
+    --_bg: var(--dock-bg, #14161a);
+    --_fg: var(--dock-fg, #f7f6f2);
+    --_muted: var(--dock-muted, #c9c7c0);
+    --_accent: var(--dock-accent, #f2c230);
+    --_accent-fg: var(--dock-accent-fg, #14161a);
+    --_border: var(--dock-border, transparent);
+    --_radius: var(--dock-radius, 999px);
+    --_font: var(--dock-font, system-ui, sans-serif);
+    --_shadow: var(--dock-shadow, 0 12px 32px -10px rgb(0 0 0 / 0.5));
+    --_slot: 44px;
+    --_i: 0;
+
+    position: fixed;
+    left: 50%;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 6px 6px 18px;
+    translate: -50% 0;
+    background: var(--_bg);
+    color: var(--_fg);
+    border: 1.5px solid var(--_border);
+    border-radius: var(--_radius);
+    box-shadow: var(--_shadow);
+    font-family: var(--_font);
+    view-transition-name: lens-dock;
+    transition:
+      background-color 450ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 450ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 450ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-radius 450ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html[data-lens='belt'] .lens-dock { --_i: 0; }
+  html[data-lens='topo'] .lens-dock { --_i: 1; }
+  html[data-lens='program'] .lens-dock { --_i: 2; }
+  html[data-lens='record'] .lens-dock { --_i: 3; }
+  html[data-lens='mountain'] .lens-dock { --_i: 4; }
+
+  .lens-dock__caption {
+    display: grid;
+    margin: 0;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .lens-dock__label {
+    font-size: var(--dock-label-size, 0.75rem);
+    letter-spacing: 0.02em;
+    color: var(--_muted);
+  }
+  .lens-dock__current {
+    font-size: var(--dock-current-size, 1rem);
+    font-weight: 700;
+  }
+
+  .lens-dock__list {
+    position: relative;
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lens-dock__indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--_slot);
+    height: var(--_slot);
+    border-radius: var(--_radius);
+    background: var(--_accent);
+    translate: calc(var(--_i) * var(--_slot)) 0;
+    transition:
+      translate 520ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 450ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-radius 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .lens-dock__item {
+    position: relative;
+  }
+  .lens-dock__link {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--_slot);
+    height: var(--_slot);
+    border-radius: var(--_radius);
+    color: var(--_fg);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .lens-dock__link[aria-current='page'] {
+    color: var(--_accent-fg);
+  }
+  .lens-dock__icon {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .lens-dock__link:hover .lens-dock__icon {
+    transform: translateY(-2px) rotate(-6deg);
+  }
+  .lens-dock__link[aria-current='page'] .lens-dock__icon {
+    transform: none;
+  }
+  .lens-dock__link:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 3px;
+  }
+
+  /* Name of each lens as a tooltip on hover/focus (touch shows the current one in the caption). */
+  .lens-dock__name {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 50%;
+    padding: 5px 10px;
+    translate: -50% 4px;
+    background: var(--_bg);
+    color: var(--_fg);
+    border: 1.5px solid var(--_border);
+    border-radius: min(var(--_radius), 8px);
+    box-shadow: var(--_shadow);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 180ms ease-out,
+      translate 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .lens-dock__link:hover .lens-dock__name,
+  .lens-dock__link:focus-visible .lens-dock__name {
+    opacity: 1;
+    translate: -50% 0;
+  }
+  @media (hover: none) {
+    .lens-dock__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      padding: 0;
+      border: 0;
+    }
+  }
+
+  /* One-time hint on a first visit: the icons rise in a wave. */
+  .lens-dock.is-hinting .lens-dock__item {
+    animation: lens-dock-wave 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .lens-dock.is-hinting .lens-dock__item:nth-child(3) { animation-delay: 80ms; }
+  .lens-dock.is-hinting .lens-dock__item:nth-child(4) { animation-delay: 160ms; }
+  .lens-dock.is-hinting .lens-dock__item:nth-child(5) { animation-delay: 240ms; }
+  .lens-dock.is-hinting .lens-dock__item:nth-child(6) { animation-delay: 320ms; }
+  @keyframes lens-dock-wave {
+    0%, 100% { transform: none; }
+    35% { transform: translateY(-7px); }
+    65% { transform: translateY(1px); }
+  }
+
+  /* The persisted dock is live during the page morph: no cross-fade of two docks. */
+  ::view-transition-old(lens-dock) {
+    display: none;
+  }
+  ::view-transition-new(lens-dock) {
+    animation: none;
+  }
+
+  /* Phones: the icons keep their 44px targets; the caption gives way (the nav keeps its
+     aria-label, and the first-visit wave carries the invitation). */
+  @media (max-width: 520px) {
+    .lens-dock {
+      gap: 10px;
+      padding-left: 14px;
+      width: max-content;
+      max-width: calc(100vw - 24px);
+    }
+    .lens-dock__caption {
+      min-width: 0;
+      max-width: 8.5rem;
+      white-space: normal;
+    }
+    .lens-dock__label {
+      display: none;
+    }
+    .lens-dock__current {
+      font-size: calc(var(--dock-current-size, 1rem) * 0.94);
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 340px) {
+    .lens-dock__caption {
+      display: none;
+    }
+    .lens-dock {
+      padding-left: 6px;
+    }
+  }
+  @media print {
+    .lens-dock {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,42 @@
+---
+/**
+ * Wireframe VR room for the HOMEPORT.VR window: a perspective floor grid and
+ * a curved media screen with a play mark. Decorative; the window's caption
+ * (story.pascalLine) carries the meaning. Strokes use currentColor.
+ * Anchored to the top: wide boxes crop the near floor, never the screen.
+ */
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+const W = 600;
+const H = 300;
+// Floor rays from the vanishing point, and floor lines closing in on the horizon.
+const vp = { x: W / 2, y: 150 };
+const rays = [-900, -560, -300, -120, 0, 100, 200, 300, 400, 500, 600, 720, 900, 1160, 1500];
+const floor = [150, 153, 157, 163, 171, 182, 198, 220, 252, 300];
+---
+<svg
+  class={className}
+  viewBox={`0 0 ${W} ${H}`}
+  preserveAspectRatio="xMidYMin slice"
+  aria-hidden="true"
+  focusable="false"
+>
+  <g fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter">
+    <g stroke-width="1.25" opacity="0.75">
+      {rays.map((x) => <path d={`M${vp.x} ${vp.y} L${x} ${H}`} vector-effect="non-scaling-stroke" />)}
+      {floor.map((y) => <path d={`M0 ${y} H${W}`} vector-effect="non-scaling-stroke" />)}
+    </g>
+    <!-- the curved screen of the player, floating above the floor -->
+    <path d="M196 24 Q300 8 404 24 L404 108 Q300 94 196 108 Z" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+    <path d="M208 35 Q300 21 392 35 L392 97 Q300 84 208 97 Z" stroke-width="1" opacity="0.6" vector-effect="non-scaling-stroke" />
+    <!-- play mark -->
+    <path d="M288 46 L288 78 L314 62 Z" stroke-width="2" vector-effect="non-scaling-stroke" />
+    <!-- timeline under the picture -->
+    <path d="M226 118 H374" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+    <rect x="258" y="114.5" width="7" height="7" fill="currentColor" stroke="none" />
+    <!-- the screen's footprint on the floor -->
+    <path d="M258 190 H342 L358 204 H242 Z" stroke-width="1.25" opacity="0.6" vector-effect="non-scaling-stroke" />
+  </g>
+</svg>

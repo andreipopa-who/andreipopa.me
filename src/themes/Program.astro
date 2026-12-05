@@ -1,0 +1,1449 @@
+---
+/**
+ * Program lens, "From Pascal to VR": the story as a Turbo Pascal IDE session
+ * in MS-DOS 80-column text mode. Blue desktop, grey menu and status bars,
+ * double-line windows with a black character-cell shadow, VT323 throughout.
+ * Every fact comes from `story`; world labels come from ./program/copy.ts.
+ */
+import type { Story } from '../content/types';
+import type { LensId } from '../lenses';
+import LangSwitch from '../components/LangSwitch.astro';
+import ExpertiseMap from '../components/ExpertiseMap.astro';
+import HomeportGrid from './program/HomeportGrid.astro';
+import { copy, ident } from './program/copy';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+}
+const { story, lens } = Astro.props;
+const t = copy[story.lang];
+
+const navIds = ['story', 'people', 'values', 'projects', 'map', 'off', 'contact'] as const;
+
+// ANDREI.PAS is generated from the chapters: one procedure call per chapter.
+const progName = story.name.replace(/[^A-Za-z0-9]/g, '');
+const calls = story.chapters.map((c) => ({ ...c, proc: ident(c.id) }));
+const procWidth = Math.max(...calls.map((c) => c.proc.length)) + 3; // "Name;" plus breathing room
+const currentIndex = Math.max(0, calls.findIndex((c) => c.current));
+// Lines before the first call: program, blank, begin.
+const cursor = `${4 + currentIndex}:3`;
+
+const homeport = story.projects.find((p) => p.id === 'homeport');
+const vrTitle = `${(homeport?.name ?? 'Homeport').toUpperCase().replace(/\s+/g, '')}${t.vrExt}`;
+// Long headlines (RO, FR) step down one size so they keep to two lines on desktop.
+const whyLong = story.why.length > 80;
+const nameWidth = Math.max(...story.values.map((v) => v.name.length)) + 3;
+const timeWidth = Math.min(22, Math.max(...story.chapters.map((c) => c.period.length)) + 3); // "[period]" plus a space
+---
+<div class="lens-program" data-impeccable-ignore="hard-offset-shadow">
+  <header class="bar">
+    <p class="bar__id">
+      <span class="bar__name">{story.name}</span>
+      <span class="bar__role">{story.role} · {story.place}</span>
+    </p>
+
+    <nav class="bar__nav" aria-label={t.navLabel}>
+      <ul class="menu-list">
+        {navIds.map((id) => (
+          <li><a class="menu-item" href={`#${id}`}>{story.nav[id]}</a></li>
+        ))}
+      </ul>
+    </nav>
+
+    <LangSwitch story={story} lens={lens} class="bar__lang" />
+
+    <details class="bar__menu">
+      <summary class="menu-item">{t.menu}</summary>
+      <div class="pulldown">
+        <nav aria-label={t.navLabel}>
+          <ul class="pulldown__list">
+            {navIds.map((id) => (
+              <li><a class="pulldown__item" href={`#${id}`}>{story.nav[id]}</a></li>
+            ))}
+          </ul>
+        </nav>
+        <LangSwitch story={story} lens={lens} class="pulldown__lang" />
+      </div>
+    </details>
+  </header>
+
+  <section class="hero" aria-labelledby="program-why">
+    <div class="hero__grid">
+      <div class="win win--black win--out">
+        <span class="win__title" aria-hidden="true">{t.files.output}</span>
+        <span class="win__close" aria-hidden="true"><i></i></span>
+        <h1 id="program-why" class:list={['why', { 'why--long': whyLong }]} transition:name="why">{story.why}<span class="cursor" aria-hidden="true" data-impeccable-ignore="blinking-cursor"></span></h1>
+        <p class="lede">{story.lede}</p>
+      </div>
+
+      <div class="win win--gray win--run">
+        <span class="win__title" aria-hidden="true">{t.files.run}</span>
+        <span class="win__close" aria-hidden="true"><i></i></span>
+        <p class="run__intro">{story.sections.contactIntro}</p>
+        <a class="btn" href={story.contact.bookHref} transition:name="book">
+          <span class="btn__key">{t.keys.book}</span>
+          <span>{story.contact.book}</span>
+        </a>
+      </div>
+
+      <figure class="win win--blue win--src" aria-label={t.sourceLabel}>
+        <span class="win__title" aria-hidden="true">{t.files.source}</span>
+        <span class="win__close" aria-hidden="true"><i></i></span>
+        <span class="win__pos" aria-hidden="true">{cursor}</span>
+        <code class="code" style={`--proc-w: ${procWidth}ch`}>
+          <span class="ln ln--head"><span><span class="kw">program</span> <span class="id">{progName}</span><span class="sym">;</span></span> <span class="cm"><span class="sym">{'{ '}</span>{story.role} · {story.place}<span class="sym">{' }'}</span></span></span>
+          <span class="ln ln--blank" aria-hidden="true"></span>
+          <span class="ln kw">begin</span>
+          {calls.map((c) => (
+            <span class:list={['ln', 'ln--call', { 'ln--current': c.current }]} data-impeccable-ignore={c.current ? 'cramped-padding' : undefined}>
+              <span class="call"><a class="id" href={`#ch-${c.id}`}>{c.proc}</a><span class="sym">;</span></span>
+              <span class="cm"><span class="sym">{'{ '}</span>{c.period} · {c.short}<span class="sym">{' }'}</span></span>
+            </span>
+          ))}
+          <span class="ln"><span class="kw">end</span><span class="sym">.</span></span>
+        </code>
+      </figure>
+
+      <div class="win win--black win--vr">
+        <span class="win__title" aria-hidden="true">{vrTitle}</span>
+        <span class="win__close" aria-hidden="true"><i></i></span>
+        <HomeportGrid class="vr__grid" />
+        <p class="vr__line">{story.pascalLine}</p>
+      </div>
+    </div>
+
+    <nav class="keys" aria-label={t.keysLabel}>
+      <ul class="keys__list">
+        {navIds.map((id) => (
+          <li><a class="keys__item" href={`#${id}`}><span class="keys__cap">{t.keys[id]}</span>{story.nav[id]}</a></li>
+        ))}
+      </ul>
+    </nav>
+  </section>
+
+  <main id="main" class="desk">
+    <section id="story" class="win win--blue sec sec--story" aria-labelledby="program-h-story">
+      <span class="win__title" aria-hidden="true">{t.files.story}</span>
+      <span class="win__close" aria-hidden="true"><i></i></span>
+      <h2 id="program-h-story">{story.sections.story}</h2>
+      <ol class="log" style={`--time-w: ${timeWidth}ch`}>
+        {story.chapters.map((c) => (
+          <li id={`ch-${c.id}`} class:list={['log__entry', { 'is-current': c.current }]}>
+            <p class="log__time"><span class="sym" aria-hidden="true">[</span>{c.period}<span class="sym" aria-hidden="true">]</span></p>
+            <div class="log__text">
+              <h3 class="log__title">
+                {c.title}
+                {c.current && <span class="log__now">{t.now}</span>}
+              </h3>
+              <p class="log__body">{c.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section id="people" class="win win--blue sec sec--people" aria-labelledby="program-h-people">
+      <span class="win__title" aria-hidden="true">{t.files.people}</span>
+      <span class="win__close" aria-hidden="true"><i></i></span>
+      <h2 id="program-h-people">{story.sections.people}</h2>
+      <p class="intro">{story.sections.peopleIntro}</p>
+      <ul class="circles">
+        {story.circles.map((c) => (
+          <li class="circle">
+            <h3 class="circle__title">{c.title}</h3>
+            <p>{c.body}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section id="values" class="win win--blue sec sec--values" aria-labelledby="program-h-values">
+      <span class="win__title" aria-hidden="true">{t.files.values}</span>
+      <span class="win__close" aria-hidden="true"><i></i></span>
+      <h2 id="program-h-values">{story.sections.values}</h2>
+      <p class="kw consts__kw" aria-hidden="true">const</p>
+      <dl class="consts" style={`--name-w: ${nameWidth}ch`}>
+        {story.values.map((v) => (
+          <div class="const">
+            <dt><span class="id">{v.name}</span><span class="sym" aria-hidden="true"> =</span></dt>
+            <dd>
+              <p class="const__str"><span class="sym" aria-hidden="true">'</span>{v.meaning}<span class="sym" aria-hidden="true">';</span></p>
+              {v.aside && (
+                <p class="cm const__aside"><span class="sym" aria-hidden="true">{'{ '}</span>{v.aside}<span class="sym" aria-hidden="true">{' }'}</span></p>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section id="now" class="win win--blue sec sec--now" aria-labelledby="program-h-now">
+      <span class="win__title" aria-hidden="true">{t.files.now}</span>
+      <span class="win__close" aria-hidden="true"><i></i></span>
+      <h2 id="program-h-now">{story.sections.now}</h2>
+      <div class="now">
+        <div class="now__lead">
+          <h3>{story.now.title}</h3>
+          <p>{story.now.body}</p>
+        </div>
+        <ul class="points">
+          {story.now.points.map((p) => <li>{p}</li>)}
+        </ul>
+      </div>
+    </section>
+
+    <section id="projects" class="win win--blue sec sec--projects" aria-labelledby="program-h-projects">
+      <span class="win__title" aria-hidden="true">{t.files.projects}</span>
+      <span class="win__close" aria-hidden="true"><i></i></span>
+      <h2 id="program-h-projects">{story.sections.projects}</h2>
+      <p class="dir__head" aria-hidden="true"><span>{t.colName}</span><span>{t.colStatus}</span></p>
+      <ul class="dir">
+        {story.projects.map((p) => (
+          <li class="dir__row">
+            <p class="dir__name">{p.href ? <a href={p.href}>{p.name}</a> : p.name}</p>
+            <p class="dir__status">{p.status}</p>
+            <p class="dir__body">{p.body}</p>
+          </li>
+        ))}
+      </ul>
+
+      <h3 class="sub">{story.sections.work}</h3>
+      <p class="intro">{story.sections.workIntro}</p>
+      <p class="dir__head" aria-hidden="true"><span>{t.colName}</span><span>{t.colRole}</span></p>
+      <ul class="dir dir--work">
+        {story.work.map((w) => (
+          <li class="dir__row">
+            <p class="dir__what">{w.what}</p>
+            <p class="dir__status">{w.role}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <ExpertiseMap story={story} lens={lens}>
+      <Fragment slot="frame">
+        <span class="win__title" aria-hidden="true">{t.files.map}</span>
+        <span class="win__close" aria-hidden="true"><i></i></span>
+      </Fragment>
+    </ExpertiseMap>
+
+    <section id="off" class="win win--blue sec sec--off" aria-labelledby="program-h-off">
+      <span class="win__title" aria-hidden="true">{t.files.off}</span>
+      <span class="win__close" aria-hidden="true"><i></i></span>
+      <h2 id="program-h-off">{story.sections.off}</h2>
+      <div class="belt">
+        <h3>{story.greenBelt.title}</h3>
+        <p>{story.greenBelt.body}</p>
+      </div>
+      <ul class="hobbies">
+        {story.hobbies.map((h) => (
+          <li class="hobby">
+            <h3 class="hobby__title">{h.title}</h3>
+            <p>{h.body}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="langs"><span class="langs__label">{t.languages}</span><span>{story.languages}</span></p>
+    </section>
+
+    <section id="contact" class="win win--gray sec sec--contact" aria-labelledby="program-h-contact">
+      <span class="win__title" aria-hidden="true">{t.files.contact}</span>
+      <span class="win__close" aria-hidden="true"><i></i></span>
+      <h2 id="program-h-contact">{story.sections.contact}</h2>
+      <p class="intro">{story.sections.contactIntro}</p>
+      <a class="btn btn--big" href={story.contact.bookHref}>
+        <span class="btn__key">{t.keys.book}</span>
+        <span>{story.contact.book}</span>
+      </a>
+      <ul class="links">
+        <li><a href={`mailto:${story.contact.email}`}>{story.contact.emailLabel} <span class="links__addr">{story.contact.email}</span></a></li>
+        <li><a href={story.contact.github}>{story.contact.githubLabel}</a></li>
+        {story.contact.linkedin && <li><a href={story.contact.linkedin}>{story.contact.linkedinLabel}</a></li>}
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p><span class="kw" aria-hidden="true">end.</span> {story.footer}</p>
+  </footer>
+</div>
+
+<script>
+  // The pull-down menu closes on a link, a click outside, or Escape.
+  const openMenu = () => document.querySelector<HTMLDetailsElement>('.lens-program .bar__menu[open]');
+  document.addEventListener('click', (event) => {
+    const menu = openMenu();
+    if (!menu) return;
+    const target = event.target as Element | null;
+    if (!target || !menu.contains(target) || target.closest('a')) menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const menu = openMenu();
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+  });
+</script>
+
+<style>
+  /* ---------- expertise map skin: a black map window inside a blue IDE window, 16 colours ---------- */
+  :global(html[data-lens='program']) {
+    --map-bg: #000000;
+    --map-ink: #ffffff;
+    --map-muted: #aaaaaa;
+    --map-line: #aaaaaa;
+    --map-accent: #ffff55;
+    --map-accent-ink: #000000;
+    --map-hover: #55ffff;
+    --map-focus: #ffff55;
+    --map-industry: #0000aa;
+    --map-industry-ink: #ffffff;
+    --map-project: #000000;
+    --map-dim: 0.28;
+    --map-font: 'VT323', ui-monospace, 'Courier New', monospace;
+    --map-font-display: 'VT323', ui-monospace, 'Courier New', monospace;
+    --map-radius: 0;
+    /* bright CGA colours, each 4.2:1 or more on the black project cell and the blue desk */
+    --map-layer-frontend: #55ffff;
+    --map-layer-backend: #ff5555;
+    --map-layer-data: #55ff55;
+    --map-layer-ai: #ff55ff;
+    --map-layer-infra: #ffffff;
+    --map-layer-craft: #ffff55;
+    --map-heading: #ffff55;
+    --map-intro: #ffffff;
+    --map-h2-size: clamp(2rem, 1.1vw + 1.5rem, 2.625rem);
+    --map-h2-weight: 400;
+    --map-h2-leading: 1.05;
+    --map-intro-size: 1em;
+    --map-intro-leading: 1.25;
+    --map-root-dim: 0.7;
+    --map-label-scale: 1.3;
+    --map-label-weight: 400;
+    --map-panel-bg: #0000aa;
+    --map-panel-ink: #ffffff;
+    --map-panel-muted: #ffffff;
+    --map-panel-line: rgba(255, 255, 255, 0.5);
+    --map-panel-frame: 0 solid transparent;
+    --map-panel-pad: 0;
+    --map-frame: 6px double #aaaaaa;
+    --map-full-bg: #0000aa;
+    --map-sticky-top: 2.5rem;
+  }
+
+  /* ---------- page, browser surfaces, dock skin ---------- */
+  :global(html[data-lens='program']) {
+    color-scheme: dark;
+    background-color: #0000aa;
+    scrollbar-color: #00aaaa #000077;
+    --dock-bg: #aaaaaa;
+    --dock-fg: #000000;
+    --dock-muted: #0000aa;
+    --dock-accent: #00aa00;
+    --dock-accent-fg: #000000;
+    --dock-border: #000000;
+    --dock-radius: 0;
+    --dock-font: 'VT323', ui-monospace, monospace;
+    --dock-label-size: 1.05rem;
+    --dock-current-size: 1.4rem;
+    /* Text-mode shadow: a black character cell to the right and below, as the IDE draws it. */
+    --dock-shadow: 12px 10px 0 rgba(0, 0, 0, 0.55);
+  }
+  :global(html[data-lens='program'] body) {
+    background-color: #0000aa;
+    background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.1) 0 2px, transparent 2px 4px);
+    color: #ffffff;
+  }
+  :global(html[data-lens='program'] ::selection) {
+    background: #55ffff;
+    color: #000000;
+  }
+
+  .lens-program {
+    --desk: #0000aa;
+    --gray: #aaaaaa;
+    --white: #ffffff;
+    --yellow: #ffff55;
+    --cyan: #55ffff;
+    --teal: #00aaaa;
+    --green: #00aa00;
+    --lgreen: #55ff55;
+    --red: #aa0000;
+    --black: #000000;
+    --shadow: 10px 10px 0 rgba(0, 0, 0, 0.55);
+    --pad: clamp(12px, 2.6vw, 44px);
+    --bar-h: 2.5rem;
+    --fx: 0.75ch; /* frame inset, horizontal */
+    --fy: 0.55em; /* frame inset, vertical */
+    font-family: 'VT323', ui-monospace, 'Courier New', monospace;
+    font-size: 1.375rem;
+    line-height: 1.25;
+    font-synthesis: none;
+    color: var(--white);
+    min-height: 100vh;
+  }
+  @media (min-width: 900px) {
+    .lens-program {
+      font-size: 1.5rem;
+      --shadow: 16px 16px 0 rgba(0, 0, 0, 0.55);
+    }
+  }
+  @media (min-width: 1700px) {
+    .lens-program {
+      font-size: 1.625rem;
+    }
+  }
+
+  /* Zero-specificity defaults, so every component rule below can override them. */
+  :global(:where(.lens-program a)) {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  :global(:where(.lens-program a:hover)) {
+    background: #55ffff;
+    color: #000000;
+    text-decoration: none;
+  }
+  :global(:where(.lens-program :focus-visible)) {
+    outline: 3px solid #ffff55;
+    outline-offset: 2px;
+  }
+
+  /* ---------- menu bar (header) ---------- */
+  .bar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1ch;
+    min-height: var(--bar-h);
+    padding: 0 var(--pad);
+    background: var(--gray);
+    color: var(--black);
+  }
+  @media (min-width: 640px) {
+    .bar {
+      position: sticky;
+      top: 0;
+    }
+  }
+  .bar__id {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 2ch;
+    margin-right: auto;
+    padding: 0.2em 0;
+  }
+  .bar__name {
+    font-size: 1.5rem;
+  }
+  .bar__role {
+    color: var(--desk);
+  }
+  .menu-list,
+  .pulldown__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .menu-list {
+    display: flex;
+  }
+  .bar__nav {
+    display: none;
+  }
+  .menu-item {
+    display: inline-block;
+    padding: 0.1em 1ch;
+    font-size: 1.5rem;
+    color: var(--black);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .menu-item::first-letter {
+    color: var(--red);
+  }
+  .menu-item:hover,
+  .menu-item:focus-visible,
+  .bar__menu[open] > .menu-item {
+    background: var(--green);
+    color: var(--black);
+    outline: 2px solid var(--black);
+    outline-offset: -2px;
+  }
+  .menu-item:hover::first-letter,
+  .menu-item:focus-visible::first-letter,
+  .bar__menu[open] > .menu-item::first-letter {
+    color: var(--black);
+  }
+
+  .bar__menu {
+    position: relative;
+  }
+  .bar__menu > summary {
+    list-style: none;
+  }
+  .bar__menu > summary::-webkit-details-marker {
+    display: none;
+  }
+  .pulldown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.2em);
+    width: max-content;
+    min-width: 18ch;
+    max-width: calc(100vw - 2 * var(--pad));
+    padding: 0.7em 1.5ch;
+    background: var(--gray);
+    box-shadow: 12px 10px 0 rgba(0, 0, 0, 0.55);
+  }
+  .pulldown::before {
+    content: '';
+    position: absolute;
+    inset: 0.3em 0.6ch;
+    border: 2px solid var(--black);
+    pointer-events: none;
+  }
+  .pulldown__item {
+    position: relative;
+    display: block;
+    padding: 0.15em 1ch;
+    font-size: 1.5rem;
+    color: var(--black);
+    text-decoration: none;
+  }
+  .pulldown__item::first-letter {
+    color: var(--red);
+  }
+  .pulldown__item:hover,
+  .pulldown__item:focus-visible {
+    background: var(--green);
+    color: var(--black);
+    outline: 2px solid var(--black);
+    outline-offset: -2px;
+  }
+  .pulldown__item:hover::first-letter,
+  .pulldown__item:focus-visible::first-letter {
+    color: var(--black);
+  }
+
+  /* LangSwitch, drawn as menu items */
+  .lens-program :global(.lang-switch__list) {
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .lens-program :global(.lang-switch__link) {
+    display: inline-block;
+    padding: 0.1em 0.8ch;
+    font-size: 1.5rem;
+    color: var(--black);
+    text-decoration: none;
+  }
+  .lens-program :global(.lang-switch__link[aria-current='true']) {
+    background: var(--black);
+    color: var(--white);
+  }
+  .lens-program :global(.lang-switch__link:hover),
+  .lens-program :global(.lang-switch__link:focus-visible) {
+    background: var(--green);
+    color: var(--black);
+    outline: 2px solid var(--black);
+    outline-offset: -2px;
+  }
+  .lens-program :global(.bar__lang) {
+    display: none;
+  }
+  .lens-program :global(.pulldown__lang) {
+    position: relative;
+    margin-top: 0.5em;
+    padding: 0.5em 1ch 0;
+    border-top: 2px solid var(--black);
+  }
+  @media (min-width: 640px) {
+    .lens-program :global(.bar__lang) {
+      display: block;
+    }
+    .lens-program :global(.pulldown__lang) {
+      display: none;
+    }
+  }
+  @media (min-width: 1400px) {
+    .bar__nav {
+      display: block;
+    }
+    .bar__menu {
+      display: none;
+    }
+  }
+  @media (max-width: 639px) {
+    .bar {
+      flex-wrap: nowrap;
+      padding-block: 0.25em;
+      align-items: flex-start;
+    }
+    .bar__id {
+      flex: 1 1 0;
+      min-width: 0;
+      flex-direction: column;
+      gap: 0;
+      padding: 0;
+    }
+    .bar__role {
+      font-size: 1.1875rem;
+    }
+  }
+
+  /* ---------- windows ---------- */
+  .win {
+    --bg: var(--desk);
+    --frame: var(--white);
+    --title: var(--white);
+    position: relative;
+    min-width: 0;
+    padding: calc(var(--fy) + 1.15em) calc(var(--fx) + 2ch) calc(var(--fy) + 1em);
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  .win::before {
+    content: '';
+    position: absolute;
+    inset: var(--fy) var(--fx);
+    border: 6px double var(--frame);
+    pointer-events: none;
+  }
+  .win__title,
+  .win__close,
+  .win__pos {
+    position: absolute;
+    padding: 0 1ch;
+    background: var(--bg);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .win__title {
+    top: calc(var(--fy) + 3px);
+    left: 50%;
+    max-width: calc(100% - 14ch);
+    overflow: hidden;
+    transform: translate(-50%, -50%);
+    color: var(--title);
+  }
+  .win__close {
+    top: calc(var(--fy) + 3px);
+    left: calc(var(--fx) + 1.5ch);
+    transform: translateY(-50%);
+    padding: 0 0.5ch;
+    color: var(--frame);
+  }
+  .win__close::before {
+    content: '[';
+  }
+  .win__close::after {
+    content: ']';
+  }
+  .win__close i {
+    display: inline-block;
+    width: 0.8ch;
+    height: 0.42em;
+    margin: 0 0.15ch;
+    background: var(--lgreen);
+  }
+  .win__pos {
+    bottom: calc(var(--fy) + 3px);
+    left: calc(var(--fx) + 2.5ch);
+    transform: translateY(50%);
+    color: var(--white);
+  }
+  .win--black {
+    --bg: var(--black);
+    --frame: var(--gray);
+  }
+  .win--gray {
+    --bg: var(--gray);
+    --frame: var(--white);
+    --title: var(--black);
+    color: var(--black);
+  }
+  .win--gray .win__close i {
+    background: var(--green);
+  }
+  .win--gray :focus-visible {
+    outline-color: var(--desk);
+    outline-offset: 4px;
+  }
+  .win--vr {
+    --frame: var(--cyan);
+    --title: var(--cyan);
+  }
+
+  /* code colours, after the IDE's syntax highlighting */
+  .kw {
+    color: var(--white);
+  }
+  .id {
+    color: var(--yellow);
+  }
+  .cm {
+    color: var(--cyan);
+  }
+  .sym {
+    color: var(--gray);
+  }
+
+  /* ---------- first viewport ---------- */
+  .hero {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: 28px var(--pad) 0;
+  }
+  .hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  @media (min-width: 760px) {
+    .hero__grid {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      grid-template-areas:
+        'out run'
+        'src src'
+        'vr vr';
+      gap: 32px 40px;
+    }
+    .win--out {
+      grid-area: out;
+    }
+    .win--run {
+      grid-area: run;
+    }
+    .win--src {
+      grid-area: src;
+    }
+    .win--vr {
+      grid-area: vr;
+    }
+  }
+  @media (min-width: 1100px) {
+    .hero {
+      padding-top: 18px;
+      gap: 18px;
+    }
+    .hero__grid {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'src vr'
+        'out run';
+      gap: 24px 44px;
+    }
+
+    .hero .win {
+      padding-top: calc(var(--fy) + 1em);
+      padding-bottom: calc(var(--fy) + 0.8em);
+    }
+    /* Short screens: the windows keep their size and the F-key bar waits just
+       below the fold, so it never rests under the lens dock. */
+    .hero {
+      min-height: calc(100svh - var(--bar-h) + 2.6rem);
+    }
+    .keys {
+      margin-top: auto;
+    }
+  }
+  /* Tall enough: the windows fill the screen and the F-key bar sits right
+     above the dock's 104px strip. */
+  @media (min-width: 1100px) and (min-height: 880px) {
+    .hero {
+      min-height: calc(100svh - var(--bar-h) - 104px);
+    }
+    .hero__grid {
+      flex: 1;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+  }
+
+  .win--out {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.7em;
+  }
+  .why {
+    font-size: clamp(2.125rem, 1.45vw + 1.4rem, 3rem);
+    font-weight: 400;
+    line-height: 1.02;
+    letter-spacing: 0;
+    color: var(--yellow);
+    text-wrap: balance;
+  }
+  .why--long {
+    font-size: clamp(2rem, 1.2vw + 1.35rem, 2.625rem);
+  }
+  .cursor {
+    display: inline-block;
+    width: 1ch;
+    height: 0.11em;
+    margin-left: 0.25ch;
+    background: var(--yellow);
+    vertical-align: baseline;
+    /* The program has just printed its output: the DOS cursor blinks four
+       times (under five seconds, WCAG 2.2.2) and then rests. */
+    animation: program-blink 1.06s steps(1) 4;
+  }
+  @keyframes program-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .why--long {
+    font-size: clamp(2rem, 1.2vw + 1.35rem, 2.625rem);
+  }
+  .cursor {
+      animation: none;
+    }
+  }
+  .lede {
+    max-width: 72ch;
+  }
+
+  .win--run {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 1em;
+  }
+  .run__intro {
+    max-width: 34ch;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 1ch;
+    padding: 0.2em 1.6ch 0.2em 0.6ch;
+    font-size: 1.15em;
+    color: var(--black);
+    text-decoration: none;
+    background: var(--green);
+    box-shadow: 1ch 0.32em 0 var(--black);
+  }
+  .btn__key {
+    padding: 0 0.6ch;
+    background: var(--black);
+    color: var(--yellow);
+  }
+  .btn:hover {
+    background: var(--lgreen);
+    color: var(--black);
+  }
+  .btn:active {
+    transform: translate(1ch, 0.32em);
+    box-shadow: none;
+  }
+
+  .win--src {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .code {
+    display: block;
+    font: inherit;
+  }
+  .code {
+    line-height: 1.2;
+  }
+  .ln {
+    display: block;
+    min-height: 1.2em;
+    white-space: pre-wrap;
+  }
+  .ln--head {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2ch;
+  }
+  .ln--call {
+    display: grid;
+    grid-template-columns: var(--proc-w) minmax(0, 1fr);
+    padding-left: 2ch;
+  }
+  .ln--current {
+    margin-inline: -1ch;
+    padding-left: 3ch;
+    padding-right: 1ch;
+    background: var(--teal);
+    color: var(--black);
+  }
+  .ln--current .id,
+  .ln--current .cm,
+  .ln--current .sym {
+    color: var(--black);
+  }
+  .code a.id {
+    text-decoration-color: rgba(255, 255, 85, 0.45);
+  }
+  .ln--current a.id {
+    text-decoration-color: rgba(0, 0, 0, 0.5);
+  }
+
+  .win--vr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+  }
+  .win--vr :global(.vr__grid) {
+    /* height 0 + grow: the SVG fills spare room but never sizes the row itself */
+    flex: 1 1 auto;
+    width: 100%;
+    height: 0;
+    min-height: 170px;
+    color: var(--cyan);
+  }
+  .vr__line {
+    color: var(--cyan);
+  }
+  @media (min-width: 1100px) {
+    .win--vr :global(.vr__grid) {
+      min-height: 140px;
+    }
+  }
+
+  /* status bar of F-keys: real links to the windows below */
+  .keys {
+    margin-inline: calc(-1 * var(--pad));
+    padding: 0 var(--pad);
+    background: var(--gray);
+    color: var(--black);
+    font-size: 1.5rem;
+  }
+  .keys__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0.2em 0;
+  }
+  .keys__item {
+    display: block;
+    padding: 0.1em 1ch;
+    color: var(--black);
+    text-decoration: none;
+  }
+  .keys__cap {
+    margin-right: 1ch;
+    color: var(--red);
+  }
+  .keys__item:hover,
+  .keys__item:focus-visible {
+    background: var(--green);
+    color: var(--black);
+    outline: 2px solid var(--black);
+    outline-offset: -2px;
+  }
+  .keys__item:hover .keys__cap,
+  .keys__item:focus-visible .keys__cap {
+    color: var(--black);
+  }
+  @media (min-width: 760px) {
+    .keys__list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1ch;
+      padding: 0;
+    }
+  }
+
+  /* ---------- the desk below the fold ---------- */
+  .desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    max-width: 1600px;
+    margin-inline: auto;
+    padding: clamp(48px, 9vh, 112px) var(--pad) 0;
+  }
+  @media (min-width: 1100px) {
+    .desk {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 48px 44px;
+    }
+    .sec--story {
+      grid-column: 1 / span 7;
+      grid-row: span 2;
+    }
+    .sec--people,
+    .sec--values {
+      grid-column: 8 / -1;
+    }
+    .sec--now {
+      grid-column: 1 / -1;
+    }
+    .sec--projects {
+      grid-column: 1 / span 7;
+    }
+    .sec--off {
+      grid-column: 8 / -1;
+    }
+    .sec--contact {
+      grid-column: 2 / span 10;
+    }
+  }
+
+  .sec {
+    container-type: inline-size;
+    scroll-margin-top: calc(var(--bar-h) + 16px);
+  }
+  .sec h2 {
+    margin-bottom: 0.45em;
+    font-size: clamp(2rem, 1.1vw + 1.5rem, 2.625rem);
+    font-weight: 400;
+    line-height: 1.05;
+    color: var(--yellow);
+    text-wrap: balance;
+  }
+  .sec h3 {
+    font-size: 1.2em;
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--yellow);
+    text-wrap: balance;
+  }
+  .sec p {
+    max-width: 66ch;
+  }
+  .lens-program p,
+  .points li {
+    text-wrap: pretty;
+  }
+  .intro {
+    margin-bottom: 1.1em;
+  }
+
+  /* STORY.LOG */
+  .log {
+    display: grid;
+    gap: 1.15em;
+    list-style: none;
+    margin: 0.4em 0 0;
+    padding: 0;
+  }
+  .log__entry {
+    display: grid;
+    gap: 0.1em;
+    scroll-margin-top: calc(var(--bar-h) + 16px);
+  }
+  @container (min-width: 50ch) {
+    .log__entry {
+      grid-template-columns: var(--time-w) minmax(0, 1fr);
+      column-gap: 1ch;
+    }
+  }
+  .log__time {
+    color: var(--cyan);
+    line-height: 1.3;
+  }
+  .log__text {
+    display: grid;
+    gap: 0.25em;
+  }
+  .is-current {
+    margin-inline: -1ch;
+    padding: 0.35em 1ch 0.45em;
+    background: var(--teal);
+    color: var(--black);
+  }
+  .is-current .log__time,
+  .is-current .log__title,
+  .is-current .sym {
+    color: var(--black);
+  }
+  .log__now {
+    display: inline-block;
+    margin-left: 1ch;
+    padding: 0 0.6ch;
+    font-size: 0.85em;
+    vertical-align: 0.08em;
+    text-transform: uppercase;
+    background: var(--black);
+    color: var(--cyan);
+  }
+
+  /* PEOPLE.TXT */
+  .circles {
+    display: grid;
+    gap: 1em;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .circle {
+    display: grid;
+    gap: 0.2em;
+  }
+  .circle__title::before,
+  .points li::before {
+    content: '';
+    display: inline-block;
+    width: 1ch;
+    height: 0.45em;
+    margin-right: 1ch;
+    background: var(--cyan);
+  }
+  .circle p {
+    padding-left: 2ch;
+  }
+
+  /* VALUES.PAS */
+  .consts__kw {
+    margin-bottom: 0.3em;
+  }
+  .consts {
+    display: grid;
+    gap: 0.9em;
+    margin: 0;
+    padding-left: 2ch;
+  }
+  .const {
+    display: grid;
+    gap: 0.1em;
+  }
+  @container (min-width: 60ch) {
+    .const {
+      grid-template-columns: var(--name-w) minmax(0, 1fr);
+    }
+  }
+  .const dt {
+    font-size: 1.2em;
+    line-height: 1.1;
+  }
+  .const dd {
+    display: grid;
+    gap: 0.2em;
+    margin: 0;
+    padding-left: 2ch;
+  }
+  @container (min-width: 60ch) {
+    .const dd {
+      padding-left: 0;
+    }
+  }
+
+  /* NOW.TXT */
+  .now {
+    display: grid;
+    gap: 1em 5ch;
+  }
+  @container (min-width: 84ch) {
+    .now {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+  .now__lead {
+    display: grid;
+    gap: 0.3em;
+    align-content: start;
+  }
+  .points {
+    display: grid;
+    gap: 0.55em;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .points li {
+    padding-left: 2ch;
+    text-indent: -2ch;
+  }
+
+  /* PROJECTS.DIR */
+  .dir__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 2ch;
+    max-width: none !important;
+    padding-bottom: 0.15em;
+    margin-bottom: 0.35em;
+    color: var(--gray);
+    border-bottom: 2px solid var(--gray);
+  }
+  .dir {
+    display: grid;
+    gap: 0.75em;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .dir__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 2ch;
+    row-gap: 0.1em;
+  }
+  .dir__name {
+    font-size: 1.2em;
+    line-height: 1.1;
+    color: var(--yellow);
+  }
+  .dir__status {
+    color: var(--cyan);
+    text-align: right;
+  }
+  .dir__body {
+    grid-column: 1 / -1;
+    padding-left: 2ch;
+  }
+  .dir--work {
+    gap: 0.45em;
+  }
+  .sub {
+    margin-top: 1.6em;
+    margin-bottom: 0.3em;
+  }
+
+  /* OFFCLOCK.TXT */
+  .belt {
+    display: grid;
+    gap: 0.25em;
+    margin: 0.2em -1ch 1.3em;
+    padding: 0.45em 1ch 0.55em;
+    background: var(--green);
+    color: var(--black);
+  }
+  .belt h3 {
+    color: var(--black);
+  }
+  .hobbies {
+    display: grid;
+    gap: 0.7em;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .hobby {
+    display: grid;
+    gap: 0.05em;
+  }
+  @container (min-width: 46ch) {
+    .hobby {
+      grid-template-columns: 14ch minmax(0, 1fr);
+      column-gap: 1ch;
+    }
+  }
+  .sec .hobby__title {
+    font-size: 1em;
+    line-height: 1.25;
+  }
+  .langs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1ch;
+    margin-top: 1.2em;
+    padding-top: 0.6em;
+    border-top: 2px solid var(--gray);
+  }
+  .langs__label {
+    color: var(--cyan);
+  }
+
+  /* CONTACT.BAT, a dialog */
+  .sec--contact {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .sec--contact h2 {
+    color: var(--desk);
+  }
+  .btn--big {
+    margin-top: 0.3em;
+    font-size: 1.3em;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6em 4ch;
+    list-style: none;
+    margin: 1.6em 0 0;
+    padding: 0;
+  }
+  .links a {
+    display: inline-block;
+    padding: 0.3em 0;
+    color: var(--black);
+  }
+  .links a:hover {
+    background: var(--desk);
+    color: var(--white);
+  }
+  .links__addr {
+    color: var(--desk);
+  }
+  .links a:hover .links__addr {
+    color: var(--white);
+  }
+
+  /* ---------- footer ---------- */
+  .foot {
+    padding: 64px var(--pad) 120px;
+    text-align: center;
+    color: var(--white);
+  }
+  .foot .kw {
+    margin-right: 1ch;
+    color: var(--yellow);
+  }
+
+  @media (max-width: 759px) {
+    .lens-program {
+      --fx: 0.5ch;
+      --fy: 0.5em;
+    }
+    .win {
+      padding: calc(var(--fy) + 1.1em) calc(var(--fx) + 1.6ch) calc(var(--fy) + 0.9em);
+    }
+    .win--vr :global(.vr__grid) {
+      flex: none;
+      height: 180px;
+      min-height: 0;
+    }
+  }
+  /* ---------- EXPERTISE.MAP: the shared map, framed as one more IDE window ---------- */
+  .lens-program :global(.xmap) {
+    --bg: var(--desk);
+    --frame: var(--white);
+    --title: var(--white);
+    position: relative;
+    min-width: 0;
+    padding: calc(var(--fy) + 1.15em) calc(var(--fx) + 2ch) calc(var(--fy) + 1.2em);
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    scroll-margin-top: calc(var(--bar-h) + 16px);
+  }
+  .lens-program :global(.xmap::before) {
+    content: '';
+    position: absolute;
+    inset: var(--fy) var(--fx);
+    border: 6px double var(--frame);
+    pointer-events: none;
+  }
+  .lens-program :global(.xmap .xm-head) {
+    margin-bottom: 1em;
+  }
+  .lens-program :global(.xmap .xm-ind__name),
+  .lens-program :global(.xmap .xm-proj__name),
+  .lens-program :global(.xmap .xm-index__title) {
+    font-size: 1.2em;
+    font-weight: 400;
+    color: var(--yellow);
+  }
+  .lens-program :global(.xmap .xm-pick__name),
+  .lens-program :global(.xmap .xm-role dd),
+  .lens-program :global(.xmap .xm-status__line),
+  .lens-program :global(.xmap .xm-crumb[aria-current]) {
+    font-weight: 400;
+  }
+  .lens-program :global(.xmap .xm-sub) {
+    font-size: 1em;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--cyan);
+  }
+  /* Text-mode buttons: grey cells with the character-cell shadow, green when active. */
+  .lens-program :global(.xmap .xm-btn) {
+    min-height: 0;
+    padding: 0.05em 1ch;
+    border: 0;
+    background: var(--gray);
+    color: var(--black);
+    font-size: 1em;
+    font-weight: 400;
+    box-shadow: 1ch 0.32em 0 var(--black);
+  }
+  .lens-program :global(.xmap .xm-btn:hover:not([aria-disabled='true'])) {
+    background: var(--green);
+    color: var(--black);
+  }
+  .lens-program :global(.xmap .xm-bar) {
+    padding: 0.5em 1.4ch 0.7em 1ch;
+  }
+  /* A technology is a white text cell led by one cell in its layer colour. */
+  .lens-program :global(.xmap .xm-chip) {
+    min-height: 0;
+    padding: 0 0.8ch;
+    border: 0;
+    border-left: 1ch solid var(--lc);
+    background: var(--black);
+    color: var(--white);
+    font-size: 1em;
+    font-weight: 400;
+  }
+  .lens-program :global(.xmap .xm-chip:hover) {
+    background: var(--teal);
+    color: var(--white);
+  }
+  .lens-program :global(.xmap .xm-chip[aria-pressed='true']) {
+    background: var(--yellow);
+    color: var(--black);
+  }
+  .lens-program :global(.xmap .xm-search__input) {
+    border: 0;
+    background: var(--black);
+    color: var(--white);
+    caret-color: var(--yellow);
+  }
+  .lens-program :global(.xmap .xm-swatch) {
+    border-radius: 0;
+  }
+  .lens-program :global(.xmap .xm-pick:hover) {
+    background: var(--cyan);
+    color: var(--black);
+  }
+  .lens-program :global(.xmap .xm-pick:hover .xm-pick__meta) {
+    color: var(--black);
+  }
+  .lens-program :global(.xmap .xm-pick:hover .xm-pick__name) {
+    text-decoration: none;
+  }
+  .lens-program :global(.xmap .xm-side) {
+    gap: 1.5em;
+  }
+  .lens-program :global(.xmap .xm-index) {
+    padding-top: 1em;
+    border-top: 2px solid var(--gray);
+  }
+  .lens-program :global(.xmap[data-full]::before) {
+    inset: 0.4em 0.5ch;
+  }
+  /* VT323 sets wider than the label wrap expects at 1.3: on a phone-sized stage it steps down. */
+  @container xm-stage (max-width: 559px) {
+    .lens-program :global(.xmap .xm-labels) {
+      --_ls: 1.12;
+    }
+  }
+  @media (min-width: 1100px) {
+    /* The map spans the desk; the window after it fills in beside the projects. */
+    .desk {
+      grid-auto-flow: row dense;
+    }
+    .lens-program :global(.xmap) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 759px) {
+    .lens-program :global(.xmap) {
+      padding: calc(var(--fy) + 1.1em) calc(var(--fx) + 1.6ch) calc(var(--fy) + 0.9em);
+    }
+  }
+</style>

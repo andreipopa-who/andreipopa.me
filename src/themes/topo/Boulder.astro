@@ -1,0 +1,231 @@
+---
+/**
+ * The signature: one line-drawn boulder with one taped route per chapter,
+ * numbered at its start. Geometry comes from routes.ts (count derived).
+ */
+import type { Route } from './routes';
+import { OUTLINE, GEOMETRY } from './routes';
+
+interface Props {
+  routes: Route[];
+  /** Accessible name; omit for a decorative copy that repeats text shown nearby. */
+  label?: string;
+  /** Keeps pattern and clip ids unique when the drawing appears twice. */
+  idPrefix?: string;
+  class?: string;
+}
+const { routes, label, idPrefix = 'topo', class: className } = Astro.props;
+const id = (name: string) => `${idPrefix}-${name}`;
+const hatchA = `url(#${id('hatch-a')})`;
+const hatchB = `url(#${id('hatch-b')})`;
+const outline = `M${OUTLINE.map(([x, y]) => `${x} ${y}`).join(' L')} Z`;
+const { GROUND_Y } = GEOMETRY;
+---
+<svg
+  class:list={['boulder', className]}
+  viewBox="270 100 720 720"
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+  focusable="false"
+  preserveAspectRatio="xMidYMax meet"
+>
+  <defs>
+    <pattern id={id('hatch-a')} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+      <path d="M0 0v8" stroke="#3d3b38" stroke-width="1.1" />
+    </pattern>
+    <pattern id={id('hatch-b')} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+      <path d="M0 0v5" stroke="#2b2a28" stroke-width="1.2" />
+    </pattern>
+    <clipPath id={id('rock')}>
+      <path d={outline} />
+    </clipPath>
+  </defs>
+
+  <!-- ground -->
+  <g class="boulder__ground" aria-hidden="true">
+    <path d={`M270 ${GROUND_Y} H990`} />
+    <path d="M282 813 h10 M318 816 h7 M352 812 h12 M610 815 h9 M700 812 h14 M780 816 h8 M862 813 h11 M952 815 h12 M976 811 h8" />
+    <ellipse cx="286" cy="800" rx="9" ry="5" />
+    <ellipse cx="972" cy="800" rx="11" ry="6" />
+    <ellipse cx="956" cy="803" rx="5" ry="3" />
+  </g>
+
+  <!-- the rock -->
+  <path class="boulder__rock" d={outline} />
+  <g clip-path={`url(#${id('rock')})`}>
+    <!-- left foot in shade -->
+    <path class="boulder__shade" fill={hatchA} d="M296 806 L306 752 L334 712 L360 742 L352 806 Z" />
+    <!-- roof band under the summit block -->
+    <path class="boulder__shade" fill={hatchA} d="M700 278 C744 296 796 292 846 268 L852 306 C800 330 742 334 708 316 Z" />
+    <!-- overhanging right face, deep shade -->
+    <path class="boulder__shade" fill={hatchB} d="M866 154 L884 300 L906 470 L922 640 L918 806 L990 806 L990 100 L866 100 Z" />
+    <!-- facet edges and cracks -->
+    <path class="boulder__edge" d="M318 734 C362 726 420 710 470 706 S548 698 574 646" />
+    <path class="boulder__edge" d="M600 574 L622 690 L612 806" />
+    <path class="boulder__edge" d="M866 154 L884 300 L906 470 L922 640 L918 806" />
+    <path class="boulder__edge" d="M700 278 C744 296 796 292 846 268" />
+    <path class="boulder__crack" d="M560 790 C586 744 636 716 652 656 C664 610 690 572 714 512 C730 474 742 440 768 404" />
+    <path class="boulder__crack" d="M792 540 C804 500 800 470 812 430" />
+    <ellipse class="boulder__pocket" fill={hatchB} cx="488" cy="748" rx="9" ry="5" />
+    <ellipse class="boulder__pocket" fill={hatchB} cx="694" cy="452" rx="7" ry="4" />
+    <ellipse class="boulder__pocket" fill={hatchB} cx="762" cy="628" rx="10" ry="5" />
+    <ellipse class="boulder__pocket" fill={hatchB} cx="842" cy="372" rx="6" ry="4" />
+  </g>
+  <path class="boulder__line" d={outline} />
+
+  <!-- routes, one per chapter -->
+  {routes.map((r) => (
+    <g class:list={['route', { 'route--project': r.isProject }]} data-route={r.n}>
+      <path class="route__casing" d={r.d} />
+      <path class="route__tape" d={r.d} stroke={r.fill} />
+      {r.isProject ? (
+        <g class="route__top route__top--open">
+          <circle cx={r.end[0]} cy={r.end[1]} r="10" class="route__ring-casing" />
+          <circle cx={r.end[0]} cy={r.end[1]} r="10" class="route__ring" stroke={r.fill} />
+        </g>
+      ) : (
+        <g class="route__top">
+          <path class="route__casing" d={r.topBar} />
+          <path class="route__tape route__tape--solid" d={r.topBar} stroke={r.fill} />
+        </g>
+      )}
+      <g class="route__mark">
+        <circle class="route__start" cx={r.start[0]} cy={r.start[1]} r="21" fill={r.fill} />
+        <text class="route__num" x={r.start[0]} y={r.start[1] + 8.5} fill={r.ink}>{r.n}</text>
+      </g>
+    </g>
+  ))}
+</svg>
+
+<style>
+  .boulder {
+    display: block;
+    overflow: visible;
+  }
+  .boulder__ground path {
+    fill: none;
+    stroke: #2b2a28;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .boulder__ground path + path {
+    stroke-width: 1.6;
+  }
+  .boulder__ground ellipse {
+    fill: #cbc6bc;
+    stroke: #2b2a28;
+    stroke-width: 1.6;
+  }
+  .boulder__rock {
+    fill: #cbc6bc;
+  }
+  .boulder__line {
+    fill: none;
+    stroke: #1c1e1d;
+    stroke-width: 3.2;
+    stroke-linejoin: round;
+  }
+  .boulder__edge {
+    fill: none;
+    stroke: #1c1e1d;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .boulder__crack {
+    fill: none;
+    stroke: #2b2a28;
+    stroke-width: 1.4;
+    stroke-dasharray: 2 6;
+    stroke-linecap: round;
+  }
+  .boulder__pocket {
+    stroke: #1c1e1d;
+    stroke-width: 1.4;
+  }
+
+  .route {
+    transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .route__casing {
+    fill: none;
+    stroke: #1c1e1d;
+    stroke-width: 10;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .route__tape {
+    fill: none;
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke-width 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .route--project .route__casing,
+  .route--project .route__tape {
+    stroke-dasharray: 16 10;
+    stroke-linecap: butt;
+  }
+  .route--project .route__tape {
+    stroke-dasharray: 16 10;
+  }
+  .route__ring-casing {
+    fill: #eef0ec;
+    stroke: #1c1e1d;
+    stroke-width: 9;
+  }
+  .route__ring {
+    fill: none;
+    stroke-width: 5;
+  }
+  .route__start {
+    stroke: #1c1e1d;
+    stroke-width: 3;
+  }
+  .route--project .route__start {
+    stroke-dasharray: 6 4;
+  }
+  .route__num {
+    font-family: 'Barlow Condensed', 'Barlow', sans-serif;
+    font-weight: 800;
+    font-size: 25px;
+    text-anchor: middle;
+    pointer-events: none;
+  }
+
+  /* Hover or focus on a route row (or the route itself) lifts that route out of the drawing. */
+  :global([data-topo-scope][data-active]) .route:not(.is-active) {
+    opacity: 0.28;
+  }
+  .route.is-active .route__tape {
+    stroke-width: 8;
+  }
+  .route.is-active .route__casing {
+    stroke-width: 12;
+  }
+
+  /* Drawn small on a phone: thicker tape and bigger start circles keep the routes legible. */
+  @media (max-width: 560px) {
+    .route__mark {
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(1.38);
+    }
+    .route__casing {
+      stroke-width: 14;
+    }
+    .route__tape {
+      stroke-width: 9;
+    }
+    .route__ring-casing {
+      stroke-width: 12;
+    }
+    .route__ring {
+      stroke-width: 7;
+    }
+    .boulder__line {
+      stroke-width: 4.4;
+    }
+  }
+</style>

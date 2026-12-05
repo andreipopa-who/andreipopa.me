@@ -1,0 +1,1563 @@
+---
+/**
+ * Topo lens: the story as a bouldering guidebook. One drawn boulder carries
+ * one taped route per chapter; the route list grades them from V0 up to the
+ * project still being worked. Below the fold the guidebook continues: route
+ * descriptions, sectors, an approach box.
+ */
+import type { Story } from '../content/types';
+import type { LensId } from '../lenses';
+import LangSwitch from '../components/LangSwitch.astro';
+import ExpertiseMap from '../components/ExpertiseMap.astro';
+import Boulder from './topo/Boulder.astro';
+import Holds from './topo/Holds.astro';
+import Hold from './topo/Hold.astro';
+import { copy } from './topo/copy';
+import { buildRoutes } from './topo/routes';
+
+interface Props {
+  story: Story;
+  lens: LensId;
+}
+const { story, lens } = Astro.props;
+const c = copy[story.lang];
+const routes = buildRoutes(story.chapters, c);
+const count = routes.length;
+const project = routes.find((r) => r.isProject);
+
+const nav = [
+  ['story', story.nav.story],
+  ['people', story.nav.people],
+  ['values', story.nav.values],
+  ['projects', story.nav.projects],
+  ['map', story.nav.map],
+  ['off', story.nav.off],
+  ['contact', story.nav.contact],
+] as const;
+
+const tape = (fill: string, ink: string) => `--tape:${fill};--tape-ink:${ink}`;
+const sectorMark = (i: number) => String.fromCharCode(65 + i);
+---
+<div class="lens-topo">
+  <header class="masthead">
+    <p class="brand">
+      <span class="brand__name">{story.name}</span>
+      <span class="brand__role">{story.role} · {story.place}</span>
+    </p>
+    <nav class="sections" aria-label={c.navLabel}>
+      <ul class="sections__list">
+        {nav.map(([id, label]) => (
+          <li><a class="sections__link" href={`#${id}`}>{label}</a></li>
+        ))}
+      </ul>
+    </nav>
+    <LangSwitch story={story} lens={lens} class="masthead__lang" />
+  </header>
+
+  <div class="topo-hero" data-topo-scope>
+    <section class="wall" aria-labelledby="topo-why">
+      <div class="wall__card">
+        <h1 id="topo-why" class:list={['wall__why', { 'wall__why--long': story.why.length > 80 }]} transition:name="why">{story.why}</h1>
+        <p class="wall__lede">{story.lede}</p>
+        <a class="btn btn--primary" href={story.contact.bookHref} transition:name="book">
+          <span>{story.contact.book}</span>
+          <svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+        </a>
+      </div>
+      <div class="wall__drawing">
+        <Boulder routes={routes} label={c.topoLabel(count)} />
+      </div>
+    </section>
+
+    <aside class="guide" aria-labelledby="topo-wall">
+      <h2 id="topo-wall" class="guide__title">{c.wallTitle(count)}</h2>
+      <ol class="routelist" aria-label={c.wallLabel}>
+        {routes.map((r) => (
+          <li>
+            <a
+              class:list={['routelist__row', { 'routelist__row--project': r.isProject }]}
+              href={`#route-${r.chapter.id}`}
+              data-route={r.n}
+            >
+              <span class:list={['num', { 'num--project': r.isProject }]} style={tape(r.fill, r.ink)}>{r.n}</span>
+              <span class="routelist__text">
+                <span class="routelist__name">{r.chapter.short}</span>
+                <span class="routelist__period">{r.chapter.period}</span>
+              </span>
+              <span class:list={['grade', { 'grade--project': r.isProject }]}>
+                <span class="visually-hidden">{c.gradeLabel}: </span>{r.grade}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <ul class="legend" aria-label={c.legendLabel}>
+        <li class="legend__item">
+          <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><circle cx="14" cy="14" r="10" class="legend__start" /></svg>
+          {c.legendStart}
+        </li>
+        <li class="legend__item">
+          <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 14h20" class="legend__casing" /><path d="M4 14h20" class="legend__bar" /></svg>
+          {c.legendTop}
+        </li>
+        <li class="legend__item">
+          <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M2 14h24" class="legend__casing legend__dash" /><path d="M2 14h24" class="legend__project legend__dash" /></svg>
+          {c.stillWorked}
+        </li>
+      </ul>
+      <div class="problem-note">
+        <p class="problem-note__title">{c.problemTitle}</p>
+        <p class="problem-note__body">{c.problemBody}</p>
+      </div>
+      <a class="guide__more" href="#story">
+        <span>{c.readRoutes}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v15M6 13l6 6 6-6" /></svg>
+      </a>
+    </aside>
+  </div>
+
+  <main id="main" class="guidebook">
+    <section id="story" class="sector" aria-labelledby="h-story" data-topo-scope data-topo-reading>
+      <div class="sector__head">
+        <h2 id="h-story" class="sector__title">{story.sections.story}</h2>
+        <p class="sector__intro sector__intro--line">{story.pascalLine}</p>
+        <Boulder routes={routes} idPrefix="topo-mini" class="sector__topo" />
+      </div>
+      <ol class="routes">
+        {routes.map((r) => (
+          <li
+            id={`route-${r.chapter.id}`}
+            class:list={['route-entry', { 'route-entry--project': r.isProject }]}
+            aria-current={r.isProject ? 'step' : undefined}
+            data-route={r.n}
+          >
+            <span class:list={['num', 'num--lg', { 'num--project': r.isProject }]} style={tape(r.fill, r.ink)} aria-hidden="true">{r.n}</span>
+            <div class="route-entry__main">
+              <div class="route-entry__head">
+                <h3 class="route-entry__title"><span class="visually-hidden">{r.n}. </span>{r.chapter.title}</h3>
+                <p class:list={['grade', 'grade--lg', { 'grade--project': r.isProject }]}>
+                  <span class="visually-hidden">{c.gradeLabel}: </span>{r.grade}
+                </p>
+              </div>
+              <p class="route-entry__meta">
+                <span class="route-entry__period">{r.chapter.period}</span>
+                {r.isProject && <span class="now-tag">{c.stillWorked}</span>}
+              </p>
+              <p class="route-entry__body">{r.chapter.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <Holds set={0} />
+
+    <section id="people" class="sector" aria-labelledby="h-people">
+      <div class="sector__head">
+        <h2 id="h-people" class="sector__title">{story.sections.people}</h2>
+        <p class="sector__intro">{story.sections.peopleIntro}</p>
+      </div>
+      <ol class="circles">
+        {story.circles.map((circle, i) => (
+          <li class="circle">
+            <span class="circle__mark" aria-hidden="true">{sectorMark(i)}</span>
+            <h3 class="item-title">{circle.title}</h3>
+            <p class="item-body">{circle.body}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <Holds set={1} />
+
+    <section id="values" class="sector" aria-labelledby="h-values">
+      <div class="sector__head">
+        <h2 id="h-values" class="sector__title">{story.sections.values}</h2>
+      </div>
+      <ol class="values">
+        {story.values.map((v, i) => (
+          <li class="value">
+            <Hold kind={i} class="value__hold" />
+            <div class="value__text">
+              <h3 class="item-title">{v.name}</h3>
+              <p class="item-body">{v.meaning}</p>
+              {v.aside && <p class="value__aside">{v.aside}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <Holds set={2} />
+
+    <section id="now" class="sector" aria-labelledby="h-now">
+      <div class="sector__head">
+        <h2 id="h-now" class="sector__title">{story.sections.now}</h2>
+      </div>
+      <div class="project-box">
+        <div class="project-box__head">
+          <h3 class="project-box__title">{story.now.title}</h3>
+          {project && <p class="grade grade--lg grade--project">{project.grade}</p>}
+        </div>
+        <p class="project-box__body">{story.now.body}</p>
+        <ul class="project-box__points">
+          {story.now.points.map((point) => (
+            <li>
+              <svg class="ring" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6" /></svg>
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <Holds set={3} />
+
+    <section id="projects" class="sector" aria-labelledby="h-projects">
+      <div class="sector__head">
+        <h2 id="h-projects" class="sector__title">{story.sections.projects}</h2>
+      </div>
+      <div class="sector__body">
+        <ul class="projects">
+          {story.projects.map((p) => (
+            <li class="project">
+              <div class="project__head">
+                <h3 class="item-title">
+                  {p.href ? (
+                    <a class="project__link" href={p.href}>
+                      {p.name}
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M9 7h8v8" /></svg>
+                    </a>
+                  ) : (
+                    p.name
+                  )}
+                </h3>
+                <p class="project__status">{p.status}</p>
+              </div>
+              <p class="item-body">{p.body}</p>
+            </li>
+          ))}
+        </ul>
+
+        <div class="work">
+          <h3 class="work__title">{story.sections.work}</h3>
+          <p class="work__intro">{story.sections.workIntro}</p>
+          <ul class="work__list">
+            {story.work.map((w) => (
+              <li class="work__row">
+                <span class="work__what">{w.what}</span>
+                <span class="work__leader" aria-hidden="true"></span>
+                <span class="work__role">{w.role}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <Holds set={4} />
+
+    <ExpertiseMap story={story} lens={lens} />
+
+    <Holds set={2} />
+
+    <section id="off" class="sector" aria-labelledby="h-off">
+      <div class="sector__head">
+        <h2 id="h-off" class="sector__title">{story.sections.off}</h2>
+      </div>
+      <div class="sector__body">
+        <div class="green-belt">
+          <h3 class="green-belt__title">{story.greenBelt.title}</h3>
+          <p class="item-body">{story.greenBelt.body}</p>
+        </div>
+        <ul class="hobbies">
+          {story.hobbies.map((h) => (
+            <li class="hobby">
+              <h3 class="item-title">{h.title}</h3>
+              <p class="item-body">{h.body}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="languages">{story.languages}</p>
+      </div>
+    </section>
+
+    <Holds set={1} />
+
+    <section id="contact" class="approach" aria-labelledby="h-contact">
+      <div class="approach__head">
+        <h2 id="h-contact" class="sector__title">{story.sections.contact}</h2>
+        <p class="sector__intro">{story.sections.contactIntro}</p>
+      </div>
+      <div class="trail-wrap">
+      <ol class="trail" aria-label={c.approachLabel}>
+        <li class="trail__stop">
+          <a class="btn btn--primary" href={story.contact.bookHref}>
+            <span>{story.contact.book}</span>
+            <svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+          </a>
+        </li>
+        <li class="trail__stop">
+          <a class="trail__link" href={`mailto:${story.contact.email}`}>
+            <span class="trail__label">{story.contact.emailLabel}</span>
+            <span class="trail__value">{story.contact.email}</span>
+          </a>
+        </li>
+        <li class="trail__stop">
+          <a class="trail__link" href={story.contact.github}>
+            <span class="trail__label">{story.contact.githubLabel}</span>
+          </a>
+        </li>
+        {story.contact.linkedin && (
+          <li class="trail__stop">
+            <a class="trail__link" href={story.contact.linkedin}>
+              <span class="trail__label">{story.contact.linkedinLabel}</span>
+            </a>
+          </li>
+        )}
+      </ol>
+      <svg class="trail__end" viewBox="0 0 120 72" aria-hidden="true" focusable="false">
+        <path class="approach__rock" d="M4 70 L9 44 L22 16 L40 6 L66 12 L92 26 L110 44 L114 70 Z" />
+        <path class="approach__hatch" d="M70 30 l10 -10 M76 38 l14 -14 M82 46 l18 -18 M88 54 l20 -20 M94 62 l18 -18 M102 66 l12 -12" />
+        <path class="approach__edge" d="M40 6 L48 34 L70 66 M48 34 L92 26 M22 16 L30 40" />
+        <path class="approach__ground" d="M0 70 H120" />
+      </svg>
+      </div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <p class="colophon__line">{story.footer}</p>
+  </footer>
+</div>
+
+<script>
+  // Route highlighting, the one authored moment of this lens. Hovering or focusing a route row
+  // (or a route in a drawing) lifts that route out of its topo; while the route descriptions
+  // are read, the small topo beside them follows the route in view.
+  const SCOPE = '[data-topo-scope]';
+
+  const paint = (scope: HTMLElement) => {
+    const id = scope.dataset.hover || scope.dataset.read || '';
+    if ((scope.dataset.active ?? '') === id) return;
+    scope.querySelectorAll('.is-active').forEach((el) => el.classList.remove('is-active'));
+    if (id) {
+      scope.dataset.active = id;
+      scope.querySelectorAll(`[data-route="${id}"]`).forEach((el) => el.classList.add('is-active'));
+    } else {
+      delete scope.dataset.active;
+    }
+  };
+
+  const setState = (scope: HTMLElement, key: 'hover' | 'read', id: string) => {
+    if ((scope.dataset[key] ?? '') === id) return;
+    if (id) scope.dataset[key] = id;
+    else delete scope.dataset[key];
+    paint(scope);
+  };
+
+  const onPoint = (e: Event) => {
+    const hit = (e.target as Element | null)?.closest?.('[data-route]') ?? null;
+    const hitScope = hit?.closest<HTMLElement>(SCOPE) ?? null;
+    document.querySelectorAll<HTMLElement>(SCOPE).forEach((scope) => {
+      setState(scope, 'hover', scope === hitScope && hit ? hit.getAttribute('data-route') ?? '' : '');
+    });
+  };
+  document.addEventListener('pointerover', onPoint);
+  document.addEventListener('focusin', onPoint);
+
+  let reader: IntersectionObserver | undefined;
+  const follow = () => {
+    reader?.disconnect();
+    const scope = document.querySelector<HTMLElement>('[data-topo-reading]');
+    if (!scope) return;
+    const entries = [...scope.querySelectorAll<HTMLElement>('.route-entry[data-route]')];
+    const inView = new Set<Element>();
+    reader = new IntersectionObserver(
+      (changes) => {
+        changes.forEach((ch) => (ch.isIntersecting ? inView.add(ch.target) : inView.delete(ch.target)));
+        const current = entries.filter((el) => inView.has(el)).pop();
+        setState(scope, 'read', current?.dataset.route ?? '');
+      },
+      { rootMargin: '-35% 0px -55% 0px' },
+    );
+    entries.forEach((el) => reader!.observe(el));
+  };
+  // Run now as well: on a client-side lens switch this module can load after astro:page-load fired.
+  follow();
+  document.addEventListener('astro:page-load', follow);
+  document.addEventListener('astro:before-swap', () => reader?.disconnect());
+</script>
+
+<style>
+  :global(html[data-lens='topo']) {
+    background: #eef0ec;
+    color-scheme: light;
+    scrollbar-color: #1c1e1d #e3e5df;
+    --dock-bg: #1c1e1d;
+    --dock-fg: #eef0ec;
+    --dock-muted: #c5c8c2;
+    --dock-accent: #f4c20d;
+    --dock-accent-fg: #1c1e1d;
+    --dock-border: transparent;
+    --dock-radius: 3px;
+    --dock-font: 'Barlow Condensed', 'Barlow', sans-serif;
+    --dock-shadow: 0 12px 28px -10px rgb(28 30 29 / 0.55);
+  }
+  /* Expertise map skin: a guidebook sector map. Rock-grey industries, paper projects,
+     tape colours for the stack layers (each 4.3:1 or more on the paper). */
+  :global(html[data-lens='topo']) {
+    --map-bg: #eef0ec;
+    --map-ink: #1c1e1d;
+    --map-muted: #444846;
+    --map-line: #1c1e1d;
+    --map-accent: #f4c20d;
+    --map-accent-ink: #1c1e1d;
+    /* a ring that shows on the pale fills; the accent still fills the matching techs */
+    --map-hit: #1c1e1d;
+    --map-hover: #1f6fd1;
+    --map-focus: #1f6fd1;
+    --map-industry: #d9d6cf;
+    --map-project: #f7f8f5;
+    --map-dim: 0.22;
+    --map-font: 'Barlow', system-ui, sans-serif;
+    --map-font-display: 'Barlow Condensed', 'Barlow', sans-serif;
+    --map-radius: 0;
+    --map-layer-frontend: #1f6fd1;
+    --map-layer-backend: #c62f1c;
+    --map-layer-data: #1a8048;
+    --map-layer-ai: #7b3fc4;
+    --map-layer-infra: #151515;
+    --map-layer-craft: #8a5a2b;
+    --map-h2-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.75rem);
+    --map-h2-weight: 800;
+    --map-h2-case: uppercase;
+    --map-h2-leading: 0.93;
+    --map-label-weight: 600;
+    --map-panel-line: #b9bcb6;
+    --map-panel-frame: 0 solid transparent;
+    --map-panel-pad: 1rem 0 0;
+    --map-frame: 3px solid #1c1e1d;
+  }
+  :global(html[data-lens='topo'] body) {
+    background: #eef0ec;
+    color: #1c1e1d;
+  }
+
+  .lens-topo {
+    --paper: #eef0ec;
+    --paper-2: #e3e5df;
+    --wall: #d9d6cf;
+    --ink: #1c1e1d;
+    --ink-2: #444846;
+    --rule: #b9bcb6;
+    --yellow: #f4c20d;
+    --blue: #1f6fd1;
+    --red: #c62f1c;
+    --display: 'Barlow Condensed', 'Barlow', sans-serif;
+    --text: 'Barlow', system-ui, sans-serif;
+    --pad: clamp(20px, 4vw, 48px);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--text);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .lens-topo :global(::selection) {
+    background: var(--yellow);
+    color: var(--ink);
+  }
+  .lens-topo :global(a:focus-visible) {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
+    border-radius: 1px;
+  }
+
+  /* ---------- masthead ---------- */
+  .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 32px;
+    padding: 18px var(--pad);
+    border-bottom: 3px solid var(--ink);
+  }
+  .brand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin-right: auto;
+  }
+  .brand__name {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.75rem;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .brand__role {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 1.0625rem;
+    color: var(--ink-2);
+  }
+  .sections__list {
+    display: flex;
+    gap: 4px 24px;
+  }
+  .sections__link {
+    color: inherit;
+    display: inline-block;
+    padding: 6px 0;
+    font-weight: 600;
+    font-size: 1rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .sections__link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  .lens-topo :global(.lang-switch__list) {
+    display: flex;
+    gap: 6px;
+  }
+  .lens-topo :global(.lang-switch__link) {
+    display: inline-block;
+    padding: 6px 4px 3px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    color: var(--ink-2);
+    border-bottom: 3px solid transparent;
+  }
+  .lens-topo :global(.lang-switch__link:hover) {
+    color: var(--ink);
+    border-bottom-color: var(--rule);
+  }
+  .lens-topo :global(.lang-switch__link[aria-current='true']) {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+  }
+
+  /* ---------- first viewport: the wall and the route list ---------- */
+  .topo-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(380px, 32vw, 470px);
+    min-height: max(700px, calc(100svh - 76px));
+  }
+  .wall {
+    position: relative;
+    overflow: hidden;
+    padding: 28px 0 96px var(--pad);
+    background: var(--wall);
+    border-right: 3px solid var(--ink);
+  }
+  .wall__card {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    gap: 18px;
+    justify-items: start;
+    max-width: 32rem;
+    padding: 24px 28px 28px;
+    background: rgb(238 240 236 / 0.95);
+    box-shadow: 0 14px 30px -8px rgb(28 30 29 / 0.3);
+  }
+  .wall__why {
+    font-family: var(--display);
+    font-weight: 800;
+    /* Capped by the viewport height too, so the card leaves the low routes clear on short screens. */
+    --why-scale: 1;
+    font-size: calc(min(clamp(2.3rem, 1.05rem + 2.8vw, 3.35rem), 6.4svh) * var(--why-scale));
+    line-height: 0.93;
+    letter-spacing: 0;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  @media (min-width: 1280px) {
+    .wall__why--long {
+      --why-scale: 0.88;
+    }
+  }
+  .wall__lede {
+    text-wrap: pretty;
+    max-width: 52ch;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  /* The drawing sits bottom right, above the dock's 92px, and shrinks so the routes that top out
+     right of the headline card stay clear of it (card right edge + 20px, about 580px). */
+  .wall {
+    container-type: inline-size;
+  }
+  .wall__drawing {
+    --d: min(calc(100svh - 184px), calc((100cqw - 580px) * 1.79), 100cqw);
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    top: max(16px, calc(100svh - 168px - var(--d)));
+    width: var(--d);
+    height: var(--d);
+  }
+  .wall__drawing :global(.boulder) {
+    width: 100%;
+    height: 100%;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: -6px;
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    color: var(--ink-2);
+  }
+  .legend__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .legend svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  .legend__start {
+    fill: var(--yellow);
+    stroke: var(--ink);
+    stroke-width: 2.5;
+  }
+  .legend__casing {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 7;
+  }
+  .legend__bar {
+    fill: none;
+    stroke: var(--yellow);
+    stroke-width: 4;
+  }
+  .legend__project {
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 4;
+  }
+  .legend__dash {
+    stroke-dasharray: 7 4;
+  }
+
+  .guide {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 30px var(--pad) 100px 36px;
+  }
+  .guide__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.875rem;
+    line-height: 1;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .routelist {
+    display: grid;
+  }
+  .routelist__row {
+    color: inherit;
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 7px 8px;
+    margin-inline: -8px;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    transition: background-color 180ms var(--ease);
+  }
+  .routelist li:first-child .routelist__row {
+    border-top: 1px solid var(--rule);
+  }
+  .routelist__row:hover,
+  .routelist__row:global(.is-active) {
+    background: var(--paper-2);
+  }
+  .routelist__text {
+    display: grid;
+    line-height: 1.25;
+  }
+  .routelist__name {
+    font-weight: 600;
+    font-size: 1rem;
+  }
+  .routelist__period {
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
+  .num {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2.5px solid var(--ink);
+    background: var(--tape);
+    color: var(--tape-ink);
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.1875rem;
+    line-height: 1;
+  }
+  .num--project {
+    border-style: dashed;
+  }
+  .num--lg {
+    width: 46px;
+    height: 46px;
+    border-width: 3px;
+    font-size: 1.5rem;
+  }
+  .grade {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.375rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .grade--project {
+    color: var(--red);
+  }
+  .grade--lg {
+    font-size: 1.75rem;
+  }
+
+  .problem-note {
+    display: grid;
+    gap: 4px;
+    padding: 18px 22px 20px;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 0 14px 30px -10px rgb(0 0 0 / 0.35);
+  }
+  .problem-note__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.3125rem;
+    line-height: 1.1;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--yellow);
+  }
+  .problem-note__body {
+    text-wrap: pretty;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .guide__more {
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.125rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-decoration: none;
+    border-bottom: 3px solid var(--ink);
+    padding-bottom: 2px;
+  }
+  .guide__more svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: translate 200ms var(--ease);
+  }
+  .guide__more:hover svg {
+    translate: 0 3px;
+  }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 22px;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.25rem;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background-color 180ms var(--ease), color 180ms var(--ease);
+  }
+  .btn--primary {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .btn--primary:hover {
+    background: var(--blue);
+    color: #fff;
+  }
+  .btn__arrow {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: translate 200ms var(--ease);
+  }
+  .btn:hover .btn__arrow {
+    translate: 3px 0;
+  }
+
+  /* ---------- the guidebook ---------- */
+  .guidebook {
+    display: grid;
+    gap: clamp(48px, 7vw, 96px);
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: clamp(56px, 8vw, 112px) var(--pad) clamp(56px, 8vw, 104px);
+  }
+  .sector {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: 24px clamp(32px, 5vw, 80px);
+    align-items: start;
+  }
+  .sector__head {
+    position: sticky;
+    top: 28px;
+    display: grid;
+    gap: 16px;
+  }
+  .sector__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.75rem);
+    line-height: 0.93;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .sector__intro {
+    text-wrap: pretty;
+    max-width: 40ch;
+    font-size: 1.125rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .sector__intro--line {
+    font-weight: 600;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .sector__body {
+    display: grid;
+    gap: clamp(40px, 5vw, 64px);
+  }
+  .sector__head :global(.sector__topo) {
+    width: 100%;
+    max-width: 380px;
+    height: auto;
+    margin-top: 12px;
+  }
+
+  .item-title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.5rem;
+    line-height: 1.05;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+  }
+  .item-body {
+    text-wrap: pretty;
+    max-width: 62ch;
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  /* route descriptions */
+  .routes {
+    display: grid;
+  }
+  .route-entry {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 20px;
+    padding: 26px 0 28px;
+    border-top: 1.5px solid var(--ink);
+    scroll-margin-top: 24px;
+  }
+  .route-entry:last-child {
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .route-entry__main {
+    display: grid;
+    gap: 6px;
+  }
+  .route-entry__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .route-entry__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(1.625rem, 1.3rem + 1vw, 2.125rem);
+    line-height: 1;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .route-entry__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 6px;
+  }
+  .route-entry__period {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 1.0625rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .now-tag {
+    padding: 3px 10px 2px;
+    border: 2px dashed var(--red);
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--red);
+  }
+  .route-entry__body {
+    text-wrap: pretty;
+    max-width: 64ch;
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+
+  /* the three circles */
+  .circles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 32px clamp(24px, 3vw, 40px);
+  }
+  .circle {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding-top: 18px;
+    border-top: 3px solid var(--ink);
+  }
+  .circle__mark {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  /* values, each with its hold */
+  .values {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 36px clamp(28px, 4vw, 56px);
+  }
+  .value {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+    padding-top: 20px;
+    border-top: 1.5px solid var(--ink);
+  }
+  .value__text {
+    display: grid;
+    gap: 8px;
+  }
+  .value__aside {
+    text-wrap: pretty;
+    margin-top: 6px;
+    padding: 12px 16px;
+    border: 1.5px dashed var(--ink);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+
+  /* now: the open project */
+  .project-box {
+    display: grid;
+    gap: 14px;
+    padding: clamp(22px, 3vw, 36px);
+    border: 3px dashed var(--red);
+    background: var(--paper);
+  }
+  .project-box__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .project-box__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+  .project-box__body {
+    text-wrap: pretty;
+    max-width: 62ch;
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+  .project-box__points {
+    display: grid;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .project-box__points li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    max-width: 62ch;
+  }
+  .ring {
+    width: 20px;
+    height: 20px;
+    margin-top: 3px;
+  }
+  .ring circle {
+    fill: var(--paper);
+    stroke: var(--red);
+    stroke-width: 3;
+  }
+
+  /* projects and work */
+  .projects {
+    display: grid;
+  }
+  .project {
+    display: grid;
+    gap: 8px;
+    padding: 20px 0 22px;
+    border-top: 1.5px solid var(--ink);
+  }
+  .project:last-child {
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .project__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  .project__link {
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  .project__link:hover {
+    color: var(--blue);
+  }
+  .project__link svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .project__status {
+    padding: 3px 9px 2px;
+    border: 1.5px solid var(--ink);
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .work {
+    display: grid;
+    gap: 10px;
+  }
+  .work__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(1.75rem, 1.4rem + 1vw, 2.25rem);
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .work__intro {
+    text-wrap: pretty;
+    color: var(--ink-2);
+  }
+  .work__list {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .work__row {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(24px, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+  }
+  .work__what {
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+  .work__leader {
+    margin-bottom: 7px;
+    border-bottom: 2.5px dotted var(--ink);
+  }
+  .work__role {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.125rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* off the clock */
+  .green-belt {
+    display: grid;
+    gap: 8px;
+    padding: 22px 26px;
+    border: 3px solid var(--ink);
+    background: var(--paper-2);
+  }
+  .green-belt__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem);
+    line-height: 1;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .hobbies {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 28px clamp(24px, 3vw, 40px);
+  }
+  .hobby {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1.5px solid var(--ink);
+  }
+  .languages {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 1.375rem;
+    line-height: 1.3;
+  }
+
+  /* contact: the approach box */
+  .approach {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 32px clamp(32px, 5vw, 80px);
+    padding: clamp(28px, 4vw, 52px);
+    border: 3px solid var(--ink);
+    background: var(--paper-2);
+    scroll-margin-top: 24px;
+  }
+  .approach__head {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+  }
+  .trail-wrap {
+    position: relative;
+    display: grid;
+    gap: 14px;
+    padding-left: 40px;
+    align-content: start;
+  }
+  .trail-wrap::before {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 22px;
+    bottom: 66px;
+    border-left: 3px dashed var(--ink);
+  }
+  .trail {
+    display: grid;
+    gap: 26px;
+  }
+  .trail__end {
+    display: block;
+    width: 120px;
+    height: 72px;
+    margin-left: -69.5px;
+  }
+  .trail__stop {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .trail__stop::before {
+    content: '';
+    position: absolute;
+    left: -40px;
+    top: 50%;
+    width: 21px;
+    height: 21px;
+    translate: 0 -50%;
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    background: var(--paper);
+  }
+  .trail__stop:first-child::before {
+    background: var(--yellow);
+  }
+  .trail__link {
+    color: inherit;
+    display: grid;
+    text-decoration: none;
+  }
+  .trail__label {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.375rem;
+    line-height: 1.1;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  .trail__value {
+    font-size: 1.0625rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .trail__link:hover .trail__label {
+    color: var(--blue);
+  }
+  .approach__rock {
+    fill: #cbc6bc;
+    stroke: var(--ink);
+    stroke-width: 2.4;
+    stroke-linejoin: round;
+  }
+  .approach__hatch {
+    fill: none;
+    stroke: #3d3b38;
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+  .approach__edge,
+  .approach__ground {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .approach__ground {
+    stroke-width: 2.4;
+  }
+
+  .colophon {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 var(--pad) 120px;
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 1.0625rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  .colophon__line {
+    padding-top: 24px;
+    border-top: 3px solid var(--ink);
+  }
+
+  /* ---------- tablet and phone: the boulder above the route list ---------- */
+  @media (max-width: 1279px) {
+    .topo-hero {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+    .wall {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 32px;
+      padding: 28px var(--pad);
+      border-right: 0;
+      border-bottom: 3px solid var(--ink);
+      container-type: normal;
+    }
+    .wall__drawing {
+      position: relative;
+      inset: auto;
+      width: min(100%, 640px);
+      height: auto;
+      aspect-ratio: 1;
+      justify-self: end;
+    }
+    .guide {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      grid-template-rows: auto auto 1fr auto;
+      grid-template-areas:
+        'title title'
+        'list note'
+        'list more'
+        'legend .';
+      gap: 18px clamp(24px, 4vw, 48px);
+      padding: 32px var(--pad) 48px;
+    }
+    .guide__title {
+      grid-area: title;
+    }
+    .routelist {
+      grid-area: list;
+    }
+    .legend {
+      grid-area: legend;
+      margin-top: 0;
+    }
+    .problem-note {
+      grid-area: note;
+      align-self: start;
+    }
+    .guide__more {
+      grid-area: more;
+      align-self: start;
+      justify-self: start;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .wall {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+      padding: 20px var(--pad) 18px;
+    }
+    .wall__drawing {
+      justify-self: center;
+    }
+    .guide {
+      display: flex;
+      flex-direction: column;
+      max-width: 44rem;
+      padding: 28px var(--pad) 40px;
+    }
+    .legend {
+      margin-top: -6px;
+    }
+  }
+
+  @media (max-width: 1119px) {
+    .masthead {
+      gap: 8px 24px;
+    }
+    /* Every section link stays visible: the nav wraps onto a second row instead of scrolling. */
+    .sections {
+      order: 3;
+      flex-basis: 100%;
+    }
+    .sections__list {
+      flex-wrap: wrap;
+      gap: 0 20px;
+    }
+    .sector {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sector__head {
+      position: static;
+    }
+    .sector__head :global(.sector__topo) {
+      display: none;
+    }
+    .approach {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .lens-topo {
+      font-size: 1rem;
+    }
+    .masthead {
+      padding-block: 14px 10px;
+    }
+    .masthead {
+      gap: 6px 12px;
+      align-items: start;
+    }
+    .brand {
+      display: grid;
+      flex: 1 1 0;
+      min-width: 0;
+      gap: 4px;
+    }
+    .brand__name {
+      font-size: 1.5rem;
+    }
+    .brand__role {
+      font-size: 0.9375rem;
+    }
+    .wall {
+      padding-inline: 14px;
+    }
+    .wall__card {
+      padding: 20px 20px 22px;
+      gap: 16px;
+    }
+    .legend {
+      font-size: 0.875rem;
+    }
+    .btn {
+      font-size: 1.125rem;
+      padding: 14px 18px;
+    }
+    .route-entry {
+      grid-template-columns: 38px minmax(0, 1fr);
+      gap: 14px;
+    }
+    .route-entry .num--lg {
+      width: 38px;
+      height: 38px;
+      font-size: 1.25rem;
+    }
+    .route-entry__body,
+    .project-box__body {
+      font-size: 1.0625rem;
+    }
+    .value {
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: 14px;
+    }
+    .value :global(.value__hold) {
+      width: 48px;
+      height: 33px;
+    }
+    .work__row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 12px;
+    }
+    .work__leader {
+      display: none;
+    }
+    .work__row {
+      padding-bottom: 10px;
+      border-bottom: 2.5px dotted var(--ink);
+    }
+  }
+  /* ---------- the sector map: the shared expertise map in guidebook print ---------- */
+  .lens-topo :global(.xmap .xm-head) {
+    max-width: 52rem;
+  }
+  .lens-topo :global(.xmap .xm-intro) {
+    max-width: 52ch;
+    font-size: 1.125rem;
+  }
+  .lens-topo :global(.xmap .xm-stage) {
+    background-image: radial-gradient(rgb(28 30 29 / 0.09) 1px, transparent 1.2px);
+    background-size: 14px 14px;
+  }
+  .lens-topo :global(.xmap .xm-c--ind) {
+    stroke-width: 1.6px;
+  }
+  .lens-topo :global(.xmap .xm-c--proj) {
+    stroke-width: 1.2px;
+  }
+  .lens-topo :global(.xmap .xm-panel),
+  .lens-topo :global(.xmap .xm-index) {
+    border-top: 3px solid var(--ink);
+  }
+  .lens-topo :global(.xmap .xm-ind__name),
+  .lens-topo :global(.xmap .xm-proj__name),
+  .lens-topo :global(.xmap .xm-index__title) {
+    font-size: clamp(1.6rem, 1.2rem + 1vw, 2.125rem);
+    line-height: 0.98;
+    text-transform: uppercase;
+  }
+  .lens-topo :global(.xmap .xm-btn) {
+    border: 2px solid var(--ink);
+    font-family: var(--display);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .lens-topo :global(.xmap .xm-btn:hover:not([aria-disabled='true'])) {
+    border-color: var(--blue);
+    background: var(--blue);
+    color: #ffffff;
+  }
+  .lens-topo :global(.xmap .xm-sub),
+  .lens-topo :global(.xmap .xm-group__name),
+  .lens-topo :global(.xmap .xm-layer__name) {
+    font-family: var(--display);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .lens-topo :global(.xmap .xm-chip) {
+    border-width: 2px;
+    font-weight: 600;
+  }
+  .lens-topo :global(.xmap .xm-chip[aria-pressed='true']) {
+    border-color: var(--ink);
+  }
+  .lens-topo :global(.xmap .xm-search__input) {
+    border: 2px solid var(--ink);
+  }
+</style>

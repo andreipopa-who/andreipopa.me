@@ -1,0 +1,65 @@
+---
+/**
+ * Small drawn icons for the piste-map lens: the "you are here" pin, the three
+ * circles (summit and people boards), an outward link arrow, a gondola and a
+ * trail chevron. One stroke family, 24px grid.
+ */
+interface Props {
+  name: 'pin' | 'rings' | 'out' | 'chevron' | 'gondola' | 'pole';
+  /** For rings: which ring (0 inner, 1 middle, 2 outer) is highlighted. -1 = summit style. */
+  ring?: number;
+  size?: number;
+  class?: string;
+}
+const { name, ring = -1, size = 24, class: className } = Astro.props;
+const ink = '#14202d';
+const sign = '#f6d21c';
+---
+<svg
+  class:list={['icon', `icon--${name}`, className]}
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  aria-hidden="true"
+  focusable="false"
+>
+  {name === 'pin' && (
+    <g>
+      <path
+        d="M12 23.2c-.6-1.6-2.4-4.3-4.3-6.6C5.9 14.4 4.4 12.6 4.4 9.6a7.6 7.6 0 0 1 15.2 0c0 3-1.5 4.8-3.3 7-1.9 2.3-3.7 5-4.3 6.6Z"
+        fill={sign}
+        stroke={ink}
+        stroke-width="1.8"
+        stroke-linejoin="round"
+      />
+      <circle cx="12" cy="9.6" r="2.8" fill={ink} />
+    </g>
+  )}
+  {name === 'rings' && (
+    <g fill="none" stroke={ink} stroke-width="1.8">
+      <circle cx="12" cy="12" r="10.2" fill={ring === 2 ? sign : 'none'} />
+      <circle cx="12" cy="12" r="6.6" fill={ring === 1 ? sign : ring === 2 ? '#ffffff' : 'none'} />
+      <circle cx="12" cy="12" r="3" fill={ring === 0 || ring === -1 ? sign : ring === 1 ? '#ffffff' : 'none'} />
+    </g>
+  )}
+  {name === 'out' && (
+    <path d="M8 4.8h11.2V16M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  )}
+  {name === 'chevron' && (
+    <path d="m5 6.5 7 6 7-6M5 12.5l7 6 7-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+  )}
+  {name === 'gondola' && (
+    <g>
+      <path d="M2 7.6 22 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" />
+      <path d="M12 5.6v3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      <rect x="6.4" y="9.2" width="11.2" height="11" rx="2.4" fill="currentColor" />
+      <rect x="8.4" y="11.4" width="7.2" height="3.6" rx="0.8" fill="#9cc9ee" />
+    </g>
+  )}
+  {name === 'pole' && (
+    <g>
+      <rect x="9.4" y="0.6" width="5.2" height="22.8" rx="1.4" fill={ink} />
+      <path d="M9.4 2a1.4 1.4 0 0 1 1.4-1.4h2.4A1.4 1.4 0 0 1 14.6 2v3.2H9.4ZM9.4 8.2h5.2v3.2H9.4Z" fill={sign} />
+    </g>
+  )}
+</svg>
