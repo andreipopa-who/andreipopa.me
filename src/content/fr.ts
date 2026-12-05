@@ -115,6 +115,7 @@ export const fr: Story = {
       'Je construis Tirage, une plateforme de gestion des opérations d’impression, aujourd’hui en phase pilote.',
       'Je relance Jobpedia.AI comme plateforme de données et d’analyse sur le marché de l’emploi.',
       'Je construis une passerelle IA vers l’ERP qu’une entreprise utilise déjà.',
+      'Depuis 2025, je suis conseiller et consultant bénévole pour Agavi, une plateforme d’apprentissage sur smartphone pour les enseignants des zones aux ressources limitées, portée par l’association Science Voices.',
     ],
   },
   circles: [

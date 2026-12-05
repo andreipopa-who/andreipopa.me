@@ -115,6 +115,7 @@ export const ro: Story = {
       'Construiesc Tirage, o platformă pentru operațiunile de tipar, acum în pilot.',
       'Relansez Jobpedia.AI ca platformă de date și analize despre piața muncii.',
       'Construiesc o punte AI către ERP-ul pe care o firmă îl folosește deja.',
+      'Din 2025 sunt voluntar, advisor și consultant pentru Agavi, o platformă de învățare pe telefon pentru profesori din zone cu resurse puține, a organizației nonprofit Science Voices.',
     ],
   },
   circles: [

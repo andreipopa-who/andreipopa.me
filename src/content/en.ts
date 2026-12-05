@@ -115,6 +115,7 @@ export const en: Story = {
       'Building Tirage, a print operations platform, now in pilot.',
       'Relaunching Jobpedia.AI as a job-market data intelligence platform.',
       'Building an AI bridge to the ERP a business already runs.',
+      'Volunteering since 2025 as an advisor and consultant on Agavi, a phone-first learning platform for teachers in resource-poor areas, by the nonprofit Science Voices.',
     ],
   },
   circles: [
