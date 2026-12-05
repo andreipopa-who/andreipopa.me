@@ -26,6 +26,7 @@ export const expertise: Expertise = {
     { id: 'typescript', name: 'TypeScript', layer: 'frontend', since: 2020 },
     { id: 'react', name: 'React', layer: 'frontend', since: 2021 },
     { id: 'apollo', name: 'Apollo Client', layer: 'frontend', since: 2021 },
+    { id: 'mustache', name: 'Mustache templates', layer: 'craft', since: 2021 },
     { id: 'twig', name: 'Twig', layer: 'frontend', since: 2023 },
     { id: 'nextjs', name: 'Next.js', layer: 'frontend', since: 2026 },
     { id: 'inertia', name: 'Inertia.js', layer: 'frontend', since: 2026 },
@@ -190,8 +191,8 @@ export const expertise: Expertise = {
       id: 'education',
       name: { en: 'Education', ro: 'Educație', fr: 'Éducation' },
       blurb: {
-        en: 'A university website: admissions, programmes and governance, built and maintained over the long run.',
-        ro: 'Site-ul unei universități: admitere, programe și conducere, construit și întreținut pe termen lung.',
+        en: 'My university: its website, built and maintained over the long run, and my own master’s research.',
+        ro: 'Universitatea mea: site-ul ei, construit și întreținut pe termen lung, și propria mea cercetare de master.',
         fr: 'Le site d’une université : admissions, formations et gouvernance, conçu et maintenu dans la durée.',
       },
     },
@@ -706,6 +707,36 @@ export const expertise: Expertise = {
         ],
       },
       tech: ['django', 'python', 'javascript', 'scss', 'docker', 'ci-cd', 'dependency-upgrades'],
+    },
+    {
+      id: 'dissertation',
+      industry: 'education',
+      kind: 'education',
+      name: {
+        en: 'Master’s dissertation: a CRUD generator driven by the GraphQL schema',
+        ro: 'Disertația de master: un generator de operații CRUD bazat pe schema GraphQL',
+        fr: 'Mémoire de master : un générateur CRUD piloté par le schéma GraphQL',
+      },
+      named: false,
+      role: { en: 'Author', ro: 'Autor', fr: 'Auteur' },
+      built: {
+        en: [
+          'Typed data types generated from the GraphQL schema and shared by client and server',
+          'Schema interpreter that generates CRUD interfaces from Mustache templates',
+          'Vue and TypeScript client, with application state carried over Apollo and GraphQL',
+        ],
+        ro: [
+          'Tipuri de date generate din schema GraphQL și folosite la fel de client și server',
+          'Interpretor de schemă care generează interfețe CRUD din șabloane Mustache',
+          'Client în Vue și TypeScript, cu state-ul aplicației transmis prin Apollo și GraphQL',
+        ],
+        fr: [
+          'Des types de données générés à partir du schéma GraphQL et partagés par le client et le serveur',
+          'Un interpréteur de schéma qui génère les interfaces CRUD à partir de modèles Mustache',
+          'Un client Vue et TypeScript, avec l’état de l’application transmis par Apollo et GraphQL',
+        ],
+      },
+      tech: ['graphql', 'typescript', 'vue', 'apollo', 'mustache'],
     },
 
     // Business operations and ERP
