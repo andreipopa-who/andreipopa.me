@@ -96,6 +96,7 @@ export const expertise: Expertise = {
     { id: 'docker', name: 'Docker', layer: 'infra', since: 2019 },
     { id: 'localstack', name: 'LocalStack', layer: 'infra', since: 2020 },
     { id: 'tech-guidance', name: 'Technical guidance', layer: 'craft', since: 2025 },
+    { id: 'mentoring', name: 'Mentoring', layer: 'craft', since: 2016 },
     { id: 'nginx', name: 'Nginx', layer: 'infra', since: 2019 },
     { id: 'dhall', name: 'Dhall', layer: 'infra', since: 2020 },
     { id: 'terraform', name: 'Terraform', layer: 'infra', since: 2022 },
@@ -238,9 +239,9 @@ export const expertise: Expertise = {
       id: 'opensource',
       name: { en: 'Open source and volunteering', ro: 'Open source și voluntariat', fr: 'Open source et bénévolat' },
       blurb: {
-        en: 'Volunteer work: open-source projects I used or believed in, and technical guidance for a nonprofit in education.',
-        ro: 'Muncă voluntară: proiecte open source pe care le-am folosit sau în care am crezut și îndrumare tehnică pentru un nonprofit din educație.',
-        fr: 'Du bénévolat : des projets open source que j’utilisais ou auxquels je croyais, et un accompagnement technique pour une association dans l’éducation.',
+        en: 'Volunteer work: mentoring young coders, open-source projects I used or believed in, and technical guidance for a nonprofit in education.',
+        ro: 'Muncă voluntară: mentorat pentru tineri programatori, proiecte open source pe care le-am folosit sau în care am crezut și îndrumare tehnică pentru un nonprofit din educație.',
+        fr: 'Du bénévolat : du mentorat pour de jeunes codeurs, des projets open source que j’utilisais ou auxquels je croyais, et un accompagnement technique pour une association dans l’éducation.',
       },
     },
   ],
@@ -786,6 +787,29 @@ export const expertise: Expertise = {
         ],
       },
       tech: ['javascript', 'nodejs', 'moleculer', 'react-admin', 'react', 'docker'],
+    },
+    {
+      id: 'coderdojo',
+      industry: 'opensource',
+      kind: 'volunteer',
+      name: { en: 'CoderDojo Alba Iulia', ro: 'CoderDojo Alba Iulia', fr: 'CoderDojo Alba Iulia' },
+      named: true,
+      role: { en: 'Volunteer mentor', ro: 'Mentor voluntar', fr: 'Mentor bénévole' },
+      built: {
+        en: [
+          'Mentored young coders on many of their own projects, from 2016 to 2019',
+          'Went with a young team to Coolest Projects in Dublin, in May 2018',
+        ],
+        ro: [
+          'Am fost mentor pentru tineri programatori, pe multe dintre proiectele lor, între 2016 și 2019',
+          'Am mers cu o echipă tânără la Coolest Projects, la Dublin, în mai 2018',
+        ],
+        fr: [
+          'Du mentorat pour de jeunes codeurs, sur beaucoup de leurs propres projets, de 2016 à 2019',
+          'Un voyage avec une jeune équipe à Coolest Projects, à Dublin, en mai 2018',
+        ],
+      },
+      tech: ['mentoring'],
     },
     {
       id: 'agavi',

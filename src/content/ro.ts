@@ -57,7 +57,7 @@ export const ro: Story = {
       period: '2016',
       title: 'Freelance',
       short: 'Web și aplicații, ca freelancer',
-      body: 'Primele proiecte plătite, ca contractor și freelancer: site-uri și aplicații cross-platform în C#, PHP, JavaScript și Apache Cordova.',
+      body: 'Primele proiecte plătite, ca contractor și freelancer: site-uri și aplicații cross-platform în C#, PHP, JavaScript și Apache Cordova. Între 2016 și 2019 am fost și mentor voluntar la CoderDojo Alba Iulia, iar în mai 2018 am mers cu o echipă tânără la Coolest Projects, la Dublin.',
       value: 'growth',
       rank: 'yellow',
     },

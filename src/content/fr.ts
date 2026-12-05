@@ -57,7 +57,7 @@ export const fr: Story = {
       period: '2016',
       title: 'Freelance',
       short: 'Web et applis en freelance',
-      body: 'Mes premières missions payées, comme prestataire et freelance : des sites web et des applications multiplateformes en C#, PHP, JavaScript et Apache Cordova.',
+      body: 'Mes premières missions payées, comme prestataire et freelance : des sites web et des applications multiplateformes en C#, PHP, JavaScript et Apache Cordova. De 2016 à 2019, j’ai aussi été mentor bénévole au CoderDojo d’Alba Iulia et, en mai 2018, je suis allé avec une jeune équipe à Coolest Projects, à Dublin.',
       value: 'growth',
       rank: 'yellow',
     },

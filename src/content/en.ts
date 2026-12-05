@@ -57,7 +57,7 @@ export const en: Story = {
       period: '2016',
       title: 'Freelance',
       short: 'Freelance web and apps',
-      body: 'My first paid work, as a contractor and freelancer: websites and cross-platform apps in C#, PHP, JavaScript and Apache Cordova.',
+      body: 'My first paid work, as a contractor and freelancer: websites and cross-platform apps in C#, PHP, JavaScript and Apache Cordova. From 2016 to 2019 I also volunteered as a mentor at CoderDojo Alba Iulia, and in May 2018 I went with a young team to Coolest Projects in Dublin.',
       value: 'growth',
       rank: 'yellow',
     },
